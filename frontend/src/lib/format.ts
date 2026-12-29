@@ -1,16 +1,73 @@
 import type { ConversationStatus, LeadStage } from "./types";
 import type { Locale } from "./i18n";
 
+export const DISPLAY_TIME_ZONE = "America/Sao_Paulo";
+
 export function formatTime(value: string | null, locale: Locale) {
   if (!value) {
     return "—";
   }
   return new Intl.DateTimeFormat(locale, {
+    timeZone: DISPLAY_TIME_ZONE,
     day: "2-digit",
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(value));
+}
+
+export function formatDay(value: string, locale: Locale) {
+  return new Intl.DateTimeFormat(locale, {
+    timeZone: DISPLAY_TIME_ZONE,
+    day: "2-digit",
+    month: "2-digit",
+  }).format(new Date(`${value}T12:00:00-03:00`));
+}
+
+export function budgetLabel(budget: string | null, locale: Locale) {
+  if (!budget) {
+    return null;
+  }
+  const pt: Record<string, string> = {
+    premium: "Investimento alto",
+    economico: "Faixa econômica",
+  };
+  const en: Record<string, string> = {
+    premium: "High investment",
+    economico: "Budget range",
+  };
+  return (locale === "pt-BR" ? pt : en)[budget] ?? budget;
+}
+
+export function sourceLabel(source: string | null, locale: Locale) {
+  if (!source) {
+    return null;
+  }
+  const pt: Record<string, string> = {
+    DEMO: "Agente de demonstração",
+    FALLBACK: "Regras de contingência",
+    LLM: "Modelo de linguagem",
+    OPENAI: "Modelo de linguagem",
+  };
+  const en: Record<string, string> = {
+    DEMO: "Demo agent",
+    FALLBACK: "Rules fallback",
+    LLM: "Language model",
+    OPENAI: "Language model",
+  };
+  return (locale === "pt-BR" ? pt : en)[source] ?? source;
+}
+
+export function initials(name: string | null, phone: string) {
+  const source = (name ?? phone).trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return "?";
+  }
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 export function statusLabel(status: ConversationStatus, locale: Locale) {

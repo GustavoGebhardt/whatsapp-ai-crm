@@ -39,7 +39,8 @@ public interface ConversationQueryService {
 
     record ConversationDetail(
             ConversationSummary conversation,
-            List<MessageView> messages
+            List<MessageView> messages,
+            com.gustavogebhardt.atende.crm.LeadView lead
     ) {
     }
 }

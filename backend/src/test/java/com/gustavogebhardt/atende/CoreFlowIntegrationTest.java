@@ -88,13 +88,20 @@ class CoreFlowIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lead.intent").value("ORCAMENTO"))
                 .andExpect(jsonPath("$.lead.qualified").value(true))
+                .andExpect(jsonPath("$.lead.score").value(org.hamcrest.Matchers.lessThan(100)))
                 .andExpect(jsonPath("$.conversation.status").value("WAITING_HUMAN"));
+
+        mockMvc.perform(get("/api/simulator/thread").param("phone", phone))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lead.intent").value("ORCAMENTO"))
+                .andExpect(jsonPath("$.lead.summary").isNotEmpty());
 
         mockMvc.perform(get("/api/dashboard/kpis")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.conversations").isNumber())
-                .andExpect(jsonPath("$.handoffRatePercent").isNumber());
+                .andExpect(jsonPath("$.handoffRatePercent").isNumber())
+                .andExpect(jsonPath("$.volumeByDay.length()").value(7));
 
         mockMvc.perform(post("/api/conversations/" + conversationId + "/takeover")
                         .header("Authorization", "Bearer " + token))

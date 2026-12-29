@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { Avatar } from "@/components/Avatar";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
+import { StatusBadge } from "@/components/StatusBadge";
 import { api } from "@/lib/api";
 import { formatTime, statusLabel } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
@@ -58,20 +60,23 @@ export default function ConversationsPage() {
                 href={`/conversas/${conversation.id}`}
                 className="grid gap-2 border-b border-line px-5 py-4 last:border-b-0 hover:bg-sand/60 sm:grid-cols-[1fr_auto]"
               >
-                <div>
-                  <p className="font-medium">
-                    {conversation.customerName ?? conversation.customerPhone}
-                    {conversation.unreadCount > 0 ? (
-                      <span className="ml-2 rounded-full bg-clay px-2 py-0.5 text-xs text-white">
-                        {conversation.unreadCount}
-                      </span>
-                    ) : null}
-                  </p>
-                  <p className="mt-1 text-sm text-ink-soft">{conversation.lastMessagePreview}</p>
+                <div className="flex items-start gap-3">
+                  <Avatar name={conversation.customerName} phone={conversation.customerPhone} size="sm" />
+                  <div>
+                    <p className="font-medium">
+                      {conversation.customerName ?? conversation.customerPhone}
+                      {conversation.unreadCount > 0 ? (
+                        <span className="ml-2 rounded-full bg-clay px-2 py-0.5 text-xs text-white">
+                          {conversation.unreadCount}
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="mt-1 text-sm text-ink-soft">{conversation.lastMessagePreview}</p>
+                  </div>
                 </div>
                 <div className="text-sm text-ink-soft sm:text-right">
-                  <p>{statusLabel(conversation.status, locale)}</p>
-                  <p>{formatTime(conversation.lastMessageAt, locale)}</p>
+                  <StatusBadge status={conversation.status} locale={locale} />
+                  <p className="mt-2">{formatTime(conversation.lastMessageAt, locale)}</p>
                 </div>
               </Link>
             ))}

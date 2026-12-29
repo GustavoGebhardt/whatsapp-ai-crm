@@ -34,7 +34,7 @@ public class DemoQualificationAgent {
         String timeline = detectTimeline(corpus);
         int score = score(intent, budget, timeline, corpus);
         boolean complete = intent != null && budget != null && timeline != null;
-        String summary = buildSummary(request.customerName(), intent, budget, timeline, score);
+        String summary = buildSummary(request.customerName(), intent, budget, timeline);
         String reply = nextReply(settings, intent, budget, timeline, complete, score);
         return new QualificationResult(intent, budget, timeline, score, summary, reply, complete, "DEMO");
     }
@@ -96,26 +96,71 @@ public class DemoQualificationAgent {
     }
 
     private int score(String intent, String budget, String timeline, String corpus) {
-        int score = 10;
+        int score = 12;
         if (intent != null) {
-            score += 30;
+            score += 18;
         }
-        if (budget != null) {
-            score += 25;
-        }
-        if (timeline != null) {
-            score += 20;
-        }
+        score += budgetPoints(budget);
+        score += timelinePoints(timeline);
         if ("ORCAMENTO".equals(intent) || "COMPRA".equals(intent) || "PROJETO".equals(intent)) {
-            score += 10;
+            score += 6;
         }
-        if ("URGENTE".equals(timeline)) {
-            score += 5;
+        if (corpus.length() > 40) {
+            score += 4;
         }
-        if (corpus.length() > 80) {
-            score += 5;
+        if (corpus.length() > 110) {
+            score += 3;
         }
-        return Math.min(score, 100);
+        if (containsAny(corpus, "sala", "quarto", "escritorio", "varanda", "cozinha", "apartamento")) {
+            score += 3;
+        }
+        if (intent != null && budget != null && timeline != null) {
+            score += 4;
+        }
+        return Math.min(score, 96);
+    }
+
+    private int budgetPoints(String budget) {
+        if (budget == null) {
+            return 0;
+        }
+        if ("premium".equals(budget)) {
+            return 20;
+        }
+        if ("economico".equals(budget)) {
+            return 8;
+        }
+        Matcher amount = Pattern.compile("(\\d+(?:[\\.,]\\d+)?)").matcher(budget);
+        if (!amount.find()) {
+            return 10;
+        }
+        double value = Double.parseDouble(amount.group(1).replace(',', '.'));
+        if (budget.toLowerCase(Locale.ROOT).contains("mil")) {
+            value *= 1000;
+        }
+        if (value >= 15000) {
+            return 22;
+        }
+        if (value >= 8000) {
+            return 16;
+        }
+        if (value >= 4000) {
+            return 12;
+        }
+        return 8;
+    }
+
+    private int timelinePoints(String timeline) {
+        if (timeline == null) {
+            return 0;
+        }
+        return switch (timeline) {
+            case "URGENTE" -> 16;
+            case "ESTE_MES" -> 13;
+            case "COM_A_OBRA" -> 10;
+            case "FLEXIVEL" -> 7;
+            default -> 6;
+        };
     }
 
     private String nextReply(AgentSettings settings, String intent, String budget, String timeline, boolean complete, int score) {
@@ -135,21 +180,65 @@ public class DemoQualificationAgent {
         return "Consigo seguir com esses dados. Pode me contar um pouco mais sobre o ambiente ou o estilo que você procura?";
     }
 
-    private String buildSummary(String name, String intent, String budget, String timeline, int score) {
-        String who = name == null || name.isBlank() ? "Cliente" : name;
+    private String buildSummary(String name, String intent, String budget, String timeline) {
+        String who = name == null || name.isBlank() ? "O cliente" : name;
         if (intent == null && budget == null && timeline == null) {
-            return who + " ainda não informou intenção, orçamento ou prazo. Score " + score + ".";
+            return who + " ainda não disse o que procura, nem falou de orçamento ou prazo.";
         }
         StringBuilder summary = new StringBuilder(who);
         if (intent != null) {
-            summary.append(" procura ").append(label(intent));
+            summary.append(" ").append(intentPhrase(intent));
         } else {
-            summary.append(" ainda não informou a intenção");
+            summary.append(" ainda não deixou claro o que procura");
         }
-        summary.append(", com orçamento ").append(budget == null ? "não informado" : budget);
-        summary.append(" e prazo ").append(timeline == null ? "não informado" : label(timeline));
-        summary.append(". Score ").append(score).append(".");
+        if (budget != null) {
+            summary.append(". O orçamento informado é ").append(budgetPhrase(budget));
+        } else {
+            summary.append(". Ainda não falou de orçamento");
+        }
+        if (timeline != null) {
+            summary.append(". ").append(capitalize(timelinePhrase(timeline)));
+        } else {
+            summary.append(". Ainda não definiu o prazo");
+        }
+        summary.append(".");
         return summary.toString();
+    }
+
+    private static String intentPhrase(String intent) {
+        return switch (intent) {
+            case "ORCAMENTO" -> "pediu um orçamento";
+            case "VISITA" -> "quer visitar o showroom";
+            case "SUPORTE" -> "pediu suporte";
+            case "COMPRA" -> "quer fechar uma compra";
+            case "PROJETO" -> "está montando um projeto de iluminação";
+            default -> "falou sobre " + intent.toLowerCase(Locale.ROOT);
+        };
+    }
+
+    private static String budgetPhrase(String budget) {
+        return switch (budget) {
+            case "premium" -> "investimento alto";
+            case "economico" -> "uma faixa mais econômica";
+            default -> budget;
+        };
+    }
+
+    private static String capitalize(String value) {
+        if (value == null || value.isBlank()) {
+            return value;
+        }
+        return Character.toUpperCase(value.charAt(0)) + value.substring(1);
+    }
+
+    private static String timelinePhrase(String timeline) {
+        return switch (timeline) {
+            case "URGENTE" -> "precisa resolver com urgência";
+            case "ESTE_MES" -> "quer resolver ainda neste mês";
+            case "FLEXIVEL" -> "tem um prazo mais flexível";
+            case "COM_A_OBRA" -> "acompanha o andamento da obra";
+            default -> "informou o prazo " + timeline.toLowerCase(Locale.ROOT);
+        };
     }
 
     private static String customerCorpus(QualificationRequest request) {
@@ -188,24 +277,6 @@ public class DemoQualificationAgent {
             return "R$ " + number + " mil";
         }
         return "R$ " + number;
-    }
-
-    private static String label(String value) {
-        if (value == null) {
-            return "não informado";
-        }
-        return switch (value) {
-            case "ORCAMENTO" -> "orçamento";
-            case "VISITA" -> "visita";
-            case "SUPORTE" -> "suporte";
-            case "COMPRA" -> "compra";
-            case "PROJETO" -> "projeto";
-            case "URGENTE" -> "urgente";
-            case "ESTE_MES" -> "este mês";
-            case "FLEXIVEL" -> "flexível";
-            case "COM_A_OBRA" -> "junto com a obra";
-            default -> value.toLowerCase(Locale.ROOT);
-        };
     }
 
     static String normalize(String value) {

@@ -37,8 +37,32 @@ class DemoQualificationAgentTest {
         assertThat(result.budget()).isEqualTo("R$ 12 mil");
         assertThat(result.timeline()).isEqualTo("ESTE_MES");
         assertThat(result.complete()).isTrue();
-        assertThat(result.score()).isGreaterThanOrEqualTo(70);
+        assertThat(result.score()).isBetween(70, 96);
+        assertThat(result.summary()).contains("pediu um orçamento");
+        assertThat(result.summary()).contains("R$ 12 mil");
+        assertThat(result.summary()).doesNotContain("Score");
+        assertThat(result.summary()).doesNotContain("pontos");
         assertThat(result.source()).isEqualTo("DEMO");
+    }
+
+    @Test
+    void scoresALowerBudgetBelowAHigherOne() {
+        QualificationResult modest = agent.qualify(new QualificationRequest(
+                "Ana",
+                "Preciso resolver ainda este mês",
+                List.of("Quero um orçamento para a sala", "Até R$ 3 mil"),
+                false
+        ));
+        QualificationResult higher = agent.qualify(new QualificationRequest(
+                "Ana",
+                "Preciso resolver ainda este mês",
+                List.of("Quero um orçamento para a sala", "Até R$ 18 mil"),
+                false
+        ));
+
+        assertThat(modest.complete()).isTrue();
+        assertThat(higher.score()).isGreaterThan(modest.score());
+        assertThat(higher.score()).isLessThan(100);
     }
 
     @Test
@@ -82,6 +106,6 @@ class DemoQualificationAgentTest {
         ));
 
         assertThat(result.intent()).isNull();
-        assertThat(result.summary()).isEqualTo("Falha Demo ainda não informou intenção, orçamento ou prazo. Score 10.");
+        assertThat(result.summary()).isEqualTo("Falha Demo ainda não disse o que procura, nem falou de orçamento ou prazo.");
     }
 }

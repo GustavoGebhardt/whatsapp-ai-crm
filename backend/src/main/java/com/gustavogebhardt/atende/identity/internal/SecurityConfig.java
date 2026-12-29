@@ -3,6 +3,8 @@ package com.gustavogebhardt.atende.identity.internal;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
@@ -39,12 +41,25 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecretKey jwtSecretKey(@Value("${atende.jwt.secret}") String secret) {
+    SecretKey jwtSecretKey(@Value("${atende.jwt.secret}") String secret, Environment environment) {
         byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
         if (bytes.length < 32) {
             throw new IllegalStateException("ATENDE_JWT_SECRET must be at least 32 characters");
         }
+        boolean localProfile = environment.acceptsProfiles(Profiles.of("demo", "test"));
+        if (!localProfile && isDemoSecret(secret)) {
+            throw new IllegalStateException(
+                    "ATENDE_JWT_SECRET must be set to a unique value outside the demo and test profiles"
+            );
+        }
         return new SecretKeySpec(bytes, "HmacSHA256");
+    }
+
+    private static boolean isDemoSecret(String secret) {
+        return secret.startsWith("demo-only-")
+                || secret.startsWith("dev-only-")
+                || secret.startsWith("change-me-")
+                || secret.startsWith("test-secret-");
     }
 
     @Bean

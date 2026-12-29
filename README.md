@@ -1,10 +1,8 @@
 # Atende
 
-Personal demonstration project by Gustavo Gebhardt.
+Atende is my demonstration of an AI assistant on WhatsApp, connected to a small CRM. A customer writes in, the assistant works out what they want, and a person takes over when the conversation is ready or stuck.
 
-Atende is a portfolio-quality customer service automation app: an AI agent on WhatsApp, integrated with a CRM. An inbound message is qualified (intent, budget, timeline, score, summary), the lead and conversation are stored, and qualified or stuck conversations are handed off to a human.
-
-This repository is a **personal demo**. It is not a commercial product, and the company, customers, and conversations in the seed data are fictional.
+I built this as a personal project. Ateliê Lume, the customers, and the conversations in the sample data are fictional.
 
 ## Screenshots
 
@@ -12,7 +10,7 @@ This repository is a **personal demo**. It is not a commercial product, and the 
 | --- | --- |
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Simulator](docs/screenshots/simulator.png) |
 
-| Conversations | Pipeline |
+| Conversation | Pipeline |
 | --- | --- |
 | ![Conversation detail](docs/screenshots/conversation.png) | ![Lead pipeline](docs/screenshots/pipeline.png) |
 
@@ -22,15 +20,11 @@ This repository is a **personal demo**. It is not a commercial product, and the 
 
 ## What it does
 
-- Receives WhatsApp-style messages through a channel interface.
-- Qualifies the lead with structured output: intent, budget, timeline, score, and summary.
-- Persists conversations, messages, and the lead pipeline.
-- Hands off qualified or stuck conversations to a human agent.
-- Lets an agent take over a conversation, which pauses the AI.
-- Shows KPIs computed from stored data: volume, handoff rate, and response time.
-- Ships with a phone-like simulator so the flow can be demonstrated without a WhatsApp account.
+A message arrives from the simulator or from WhatsApp. Atende stores the conversation, qualifies the lead, and replies. When the lead is qualified, the thread stalls, or the model fails, the conversation moves to a human queue. An agent can take over, which pauses the assistant, and later return the thread to the AI.
 
-Default mode needs no external keys:
+The dashboard shows volume, handoff rate, response time, a seven-day volume chart, and the lead pipeline. Those numbers come from the stored conversations.
+
+The default setup needs no external account:
 
 | Integration | Default | Live adapter |
 | --- | --- | --- |
@@ -40,7 +34,7 @@ Default mode needs no external keys:
 
 ## Architecture
 
-The backend is a modular monolith. Spring Modulith verifies the module boundaries in tests.
+The backend is a modular monolith. Spring Modulith checks the module boundaries in the test suite.
 
 ```mermaid
 flowchart LR
@@ -119,48 +113,49 @@ Modules:
 - Java 25, Spring Boot 4.1.4, Spring Modulith 2.1.3, Spring AI 2.0.4
 - Next.js 16 App Router, TypeScript strict, React 19
 - PostgreSQL 16 and Flyway migrations
-- Docker Compose, GitHub Actions
+- Docker Compose and GitHub Actions
 
-## Run locally with Docker
+## Run locally
 
 ```bash
 docker compose up --build
 ```
 
-Then open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000).
 
 Demo login:
 
 - Admin: `admin@atende.demo` / `AtendeDemo!2026`
 - Agent: `agente@atende.demo` / `AtendeDemo!2026`
 
-The stack starts with fictional Ateliê Lume conversations already loaded. Compose publishes Postgres on `5432`, the API on `8080`, and the UI on `3000`. The backend and frontend reach those published ports through `host.docker.internal`, which keeps `docker compose up` working on Linux hosts where container-to-container bridge traffic is blocked.
+Compose starts Postgres, the API, and the UI on the internal Docker network. Postgres is not published to the host. The UI is on port 3000 and the API is on port 8080.
 
-Suggested demo path:
+The sample history covers the last seven days for Ateliê Lume.
+
+A short path through the demo:
 
 1. Sign in.
-2. Open **Simulador** and send: `Quero um orçamento para a sala`.
-3. Continue with a budget and a timeline, for example `até R$ 9 mil` and `ainda este mês`.
-4. Open **Conversas** and **Pipeline** to see the qualified lead and handoff.
-5. Use **Simular falha da IA** to watch the fallback and human handoff.
+2. Open **Simulador** and send `Quero um orçamento para a sala`.
+3. Continue with `até R$ 9 mil` and `ainda este mês`.
+4. Watch the qualification panel beside the phone, then open **Conversas** and **Pipeline**.
+5. Use **Simular falha da IA** to see the fallback and the handoff.
 
 ## Run without Docker
 
 Start PostgreSQL and create the database:
 
 ```bash
-createdb atende
-# or: psql -c "CREATE USER atende WITH PASSWORD 'atende'; CREATE DATABASE atende OWNER atende;"
+psql -c "CREATE USER atende WITH PASSWORD 'atende'; CREATE DATABASE atende OWNER atende;"
 ```
 
 Backend:
 
 ```bash
 cd backend
+export SPRING_PROFILES_ACTIVE=demo
 export SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/atende
 export SPRING_DATASOURCE_USERNAME=atende
 export SPRING_DATASOURCE_PASSWORD=atende
-export ATENDE_JWT_SECRET=dev-only-change-me-please-use-32chars-min
 mvn spring-boot:run
 ```
 
@@ -190,11 +185,9 @@ Backend integration tests use Testcontainers and PostgreSQL.
 
 ## Configuration
 
-Copy `.env.example` and set only the adapters you want to enable. No secrets are committed.
+Copy `.env.example` when you want to override the defaults. No secrets are committed.
 
 ### Live WhatsApp Cloud API
-
-Set:
 
 - `WHATSAPP_ENABLED=true`
 - `WHATSAPP_VERIFY_TOKEN`
@@ -202,22 +195,18 @@ Set:
 - `WHATSAPP_ACCESS_TOKEN`
 - `WHATSAPP_PHONE_NUMBER_ID`
 
-Point the Meta webhook to `https://<your-host>/api/webhooks/whatsapp`. The adapter verifies the subscription challenge and the `X-Hub-Signature-256` HMAC.
+Point the Meta webhook to `https://<your-host>/api/webhooks/whatsapp`. The adapter checks the subscription challenge and the `X-Hub-Signature-256` HMAC.
 
-### Live LLM
-
-Set:
+### Live model
 
 - `ATENDE_AI_PROVIDER=openai`
 - `SPRING_AI_MODEL_CHAT=openai`
 - `OPENAI_API_KEY`
-- optionally `OPENAI_BASE_URL` and `OPENAI_MODEL` for any OpenAI-compatible API
+- optionally `OPENAI_BASE_URL` and `OPENAI_MODEL`
 
-If the model times out or fails after retries, Atende falls back to the deterministic rules and can hand the conversation to a human.
+If the model times out or fails after retries, Atende falls back to the deterministic rules and can hand the conversation to a person.
 
 ### Live Chatwoot-style CRM
-
-Set:
 
 - `CHATWOOT_ENABLED=true`
 - `CHATWOOT_BASE_URL`
@@ -228,26 +217,29 @@ Set:
 
 The inbound webhook is `POST /api/webhooks/chatwoot`.
 
-## Deploy a demo online
+## Deploy a demo
 
-This app is meant to run as containers on a single VPS or a small AWS host.
+The app can run as containers on one VPS or a small AWS host.
 
-1. Provision a VM with Docker and Compose.
-2. Clone the repository and copy `.env.example` to `.env`.
-3. Change `ATENDE_JWT_SECRET` and the Postgres password.
-4. Put Caddy, Nginx, or an AWS load balancer in front of ports 3000 and 8080, with HTTPS.
-5. Run `docker compose up -d --build`.
-6. Keep the default simulated adapters unless you have real WhatsApp, model, and Chatwoot credentials.
+1. Install Docker and Compose on the machine.
+2. Clone the repository.
+3. Set `SPRING_PROFILES_ACTIVE=prod` and a unique `ATENDE_JWT_SECRET` of at least 32 characters. Outside the demo and test profiles, the API refuses to start with the demo secret.
+4. Change the Postgres password.
+5. Put Caddy, Nginx, or a load balancer in front of the UI, with HTTPS.
+6. Run `docker compose up -d --build`.
+7. Leave the simulated adapters on unless the real WhatsApp, model, and Chatwoot credentials are available.
 
-On AWS, the same Compose file can run on a single EC2 instance. For a managed database, point `SPRING_DATASOURCE_URL` at RDS PostgreSQL and keep the backend and frontend containers on the instance or on ECS.
+On AWS, the same Compose file can run on one EC2 instance. For a managed database, point `SPRING_DATASOURCE_URL` at RDS and keep Postgres unpublished.
 
-Do not expose the demo JWT secret or the documented demo passwords on a public host without changing them.
+Change the documented demo passwords before putting a public host online.
 
-## Security notes
+## Security
 
 - Passwords are stored with BCrypt.
 - API authentication uses signed JWTs.
+- The demo JWT secret is accepted only in the `demo` and `test` profiles.
 - Settings writes require the `ADMIN` role.
 - Webhook processing is idempotent through provider message IDs.
 - Login, webhook, and simulator endpoints are rate limited.
 - Validation errors return a consistent `{ code, message, timestamp, details }` body.
+- Postgres stays on the Compose network and is not published by default.

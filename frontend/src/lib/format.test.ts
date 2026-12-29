@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stageLabel, statusLabel } from "./format";
+import { budgetLabel, formatTime, sourceLabel, stageLabel, statusLabel } from "./format";
 
 describe("labels", () => {
   it("renders conversation status in pt-BR by default vocabulary", () => {
@@ -10,5 +10,19 @@ describe("labels", () => {
   it("renders pipeline stages", () => {
     expect(stageLabel("QUALIFYING", "pt-BR")).toBe("Qualificando");
     expect(stageLabel("WON", "en")).toBe("Won");
+  });
+
+  it("formats timestamps in America/Sao_Paulo", () => {
+    expect(formatTime("2026-12-29T15:00:00Z", "pt-BR")).toContain("12:00");
+  });
+
+  it("translates qualification sources", () => {
+    expect(sourceLabel("DEMO", "pt-BR")).toBe("Agente de demonstração");
+    expect(sourceLabel("FALLBACK", "en")).toBe("Rules fallback");
+  });
+
+  it("translates named budget ranges", () => {
+    expect(budgetLabel("economico", "pt-BR")).toBe("Faixa econômica");
+    expect(budgetLabel("R$ 9 mil", "en")).toBe("R$ 9 mil");
   });
 });

@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -56,8 +59,21 @@ public class DashboardController {
                 Math.round(handoffRate * 1000.0) / 10.0,
                 avg == null ? 0 : Math.round(avg),
                 qualified,
-                pipeline
+                pipeline,
+                volumeByDay()
         );
+    }
+
+    private List<KpiRepository.DailyCount> volumeByDay() {
+        Map<String, Long> counted = kpis.conversationsByDay().stream()
+                .collect(Collectors.toMap(KpiRepository.DailyCount::day, KpiRepository.DailyCount::conversations));
+        LocalDate today = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
+        List<KpiRepository.DailyCount> series = new ArrayList<>();
+        for (int offset = 6; offset >= 0; offset--) {
+            String day = today.minusDays(offset).toString();
+            series.add(new KpiRepository.DailyCount(day, counted.getOrDefault(day, 0L)));
+        }
+        return series;
     }
 
     public record KpiResponse(
@@ -69,7 +85,8 @@ public class DashboardController {
             double handoffRatePercent,
             long averageResponseMs,
             long qualifiedLeads,
-            Map<String, Long> pipeline
+            Map<String, Long> pipeline,
+            List<KpiRepository.DailyCount> volumeByDay
     ) {
     }
 }

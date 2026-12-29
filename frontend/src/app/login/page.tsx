@@ -33,8 +33,8 @@ export default function LoginPage() {
     <div className="grid min-h-screen lg:grid-cols-2">
       <section className="relative hidden overflow-hidden bg-ink px-12 py-16 text-cream lg:flex lg:flex-col lg:justify-between">
         <div>
-          <p className="text-xs uppercase tracking-[0.22em] text-gold">{t.demoNote}</p>
-          <h1 className="serif mt-6 max-w-md text-6xl leading-none">{t.product}</h1>
+          <h1 className="serif max-w-md text-6xl leading-none">{t.product}</h1>
+          <p className="mt-3 text-xs text-cream/45">{t.demoNote}</p>
           <p className="mt-6 max-w-sm text-lg text-cream/75">{t.tagline}</p>
         </div>
         <div className="rounded-3xl border border-white/10 bg-white/5 p-6">

@@ -50,8 +50,7 @@ public class ConversationController {
     public ConversationDetailResponse get(@PathVariable UUID id) {
         commandService.markRead(id);
         ConversationQueryService.ConversationDetail detail = queryService.get(id);
-        LeadView lead = leadService.findByConversation(id).orElse(null);
-        return new ConversationDetailResponse(detail.conversation(), detail.messages(), lead);
+        return new ConversationDetailResponse(detail.conversation(), detail.messages(), detail.lead());
     }
 
     @PostMapping("/conversations/{id}/takeover")

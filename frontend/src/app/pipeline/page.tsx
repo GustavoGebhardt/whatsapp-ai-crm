@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { Avatar } from "@/components/Avatar";
 import { EmptyState, ErrorState, LoadingState } from "@/components/States";
 import { api } from "@/lib/api";
 import { intentLabel, stageLabel } from "@/lib/format";
@@ -43,23 +44,26 @@ export default function PipelinePage() {
         {!error && !leads ? <LoadingState /> : null}
         {leads && leads.length === 0 ? <EmptyState message={t.emptyPipeline} /> : null}
         {leads && leads.length > 0 ? (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
             {stages.map((stage) => (
-              <section key={stage} className="rounded-2xl border border-line bg-sand/50 p-3">
+              <section key={stage} className="min-w-0 rounded-2xl border border-line bg-sand/50 p-2">
                 <h2 className="px-1 text-sm font-medium">{stageLabel(stage, locale)}</h2>
-                <div className="mt-3 space-y-3">
+                <div className="mt-3 space-y-2">
                   {leads
                     .filter((lead) => lead.stage === stage)
                     .map((lead) => (
-                      <article key={lead.id} className="rounded-2xl border border-line bg-paper p-3">
-                        <Link href={`/conversas/${lead.conversationId}`} className="font-medium">
-                          {lead.name ?? lead.phone}
-                        </Link>
-                        <p className="mt-1 text-xs text-ink-soft">
-                          {intentLabel(lead.intent, locale) ?? t.noIntent} · {lead.score ?? "—"}
+                      <article key={lead.id} className="min-w-0 rounded-2xl border border-line bg-paper p-2">
+                        <div className="flex items-center gap-2">
+                          <Avatar name={lead.name} phone={lead.phone} size="sm" />
+                          <Link href={`/conversas/${lead.conversationId}`} className="truncate text-sm font-medium">
+                            {lead.name ?? lead.phone}
+                          </Link>
+                        </div>
+                        <p className="mt-2 truncate text-xs text-ink-soft">
+                          {intentLabel(lead.intent, locale) ?? t.noIntent} · {lead.score ?? "—"} {lead.score == null ? "" : t.points}
                         </p>
                         <select
-                          className="mt-3 w-full rounded-lg border border-line bg-cream px-2 py-1 text-xs"
+                          className="mt-2 w-full rounded-lg border border-line bg-cream px-1 py-1 text-[11px]"
                           value={lead.stage}
                           onChange={(e) => move(lead.id, e.target.value as LeadStage)}
                         >

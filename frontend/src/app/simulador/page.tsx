@@ -3,11 +3,12 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { api } from "@/lib/api";
+import { budgetLabel, intentLabel, sourceLabel, stageLabel, timelineLabel } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { ConversationDetail } from "@/lib/types";
 
 export default function SimulatorPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [name, setName] = useState("Ana Ferreira");
   const [phone, setPhone] = useState("+5511999000456");
   const [body, setBody] = useState("");
@@ -63,7 +64,7 @@ export default function SimulatorPage() {
 
   return (
     <AppShell>
-      <div className="grid items-start gap-8 xl:grid-cols-[1fr_380px]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px_300px]">
         <section>
           <h1 className="serif text-4xl">{t.simulator}</h1>
           <p className="mt-3 max-w-xl text-ink-soft">{t.simulatorHelp}</p>
@@ -131,8 +132,36 @@ export default function SimulatorPage() {
             </div>
           </div>
         </div>
+        <aside className="rounded-3xl border border-line bg-paper p-5">
+          <h2 className="serif text-2xl">{t.liveQualification}</h2>
+          {thread?.lead ? (
+            <dl className="mt-4 space-y-3 text-sm">
+              <LiveRow label={t.intent} value={intentLabel(thread.lead.intent, locale)} />
+              <LiveRow label={t.budget} value={budgetLabel(thread.lead.budget, locale)} />
+              <LiveRow label={t.timeline} value={timelineLabel(thread.lead.timeline, locale)} />
+              <LiveRow label={t.score} value={thread.lead.score == null ? null : `${thread.lead.score} ${t.points}`} />
+              <LiveRow label={t.stage} value={stageLabel(thread.lead.stage, locale)} />
+              <LiveRow label={t.source} value={sourceLabel(thread.lead.qualificationSource, locale)} />
+              <div>
+                <dt className="text-ink-soft">{t.summary}</dt>
+                <dd className="mt-1 leading-6">{thread.lead.summary ?? "—"}</dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="mt-4 text-sm leading-6 text-ink-soft">{t.waitingQualification}</p>
+          )}
+        </aside>
       </div>
       {error ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
     </AppShell>
+  );
+}
+
+function LiveRow({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-line pb-2">
+      <dt className="text-ink-soft">{label}</dt>
+      <dd>{value ?? "—"}</dd>
+    </div>
   );
 }

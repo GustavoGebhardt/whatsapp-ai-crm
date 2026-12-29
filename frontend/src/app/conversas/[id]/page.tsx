@@ -5,7 +5,9 @@ import { useParams } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { ErrorState, LoadingState } from "@/components/States";
 import { api } from "@/lib/api";
-import { formatTime, intentLabel, stageLabel, statusLabel, timelineLabel } from "@/lib/format";
+import { budgetLabel, formatTime, intentLabel, sourceLabel, stageLabel, timelineLabel } from "@/lib/format";
+import { Avatar } from "@/components/Avatar";
+import { StatusBadge } from "@/components/StatusBadge";
 import { useI18n } from "@/lib/i18n";
 import type { ConversationDetail } from "@/lib/types";
 
@@ -69,13 +71,17 @@ export default function ConversationDetailPage() {
         <div className="grid gap-6 xl:grid-cols-[1.4fr_0.8fr]">
           <section className="rounded-3xl border border-line bg-paper">
             <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line px-6 py-5">
-              <div>
-                <h1 className="serif text-3xl">
-                  {detail.conversation.customerName ?? detail.conversation.customerPhone}
-                </h1>
-                <p className="mt-1 text-sm text-ink-soft">
-                  {detail.conversation.customerPhone} · {statusLabel(detail.conversation.status, locale)}
-                </p>
+              <div className="flex items-start gap-3">
+                <Avatar name={detail.conversation.customerName} phone={detail.conversation.customerPhone} />
+                <div>
+                  <h1 className="serif text-3xl">
+                    {detail.conversation.customerName ?? detail.conversation.customerPhone}
+                  </h1>
+                  <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+                    <span>{detail.conversation.customerPhone}</span>
+                    <StatusBadge status={detail.conversation.status} locale={locale} />
+                  </p>
+                </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 {detail.conversation.status !== "ASSIGNED" && detail.conversation.status !== "RESOLVED" ? (
@@ -144,11 +150,11 @@ export default function ConversationDetailPage() {
             {detail.lead ? (
               <dl className="mt-5 space-y-3 text-sm">
                 <Row label={t.intent} value={intentLabel(detail.lead.intent, locale)} />
-                <Row label={t.budget} value={detail.lead.budget} />
+                <Row label={t.budget} value={budgetLabel(detail.lead.budget, locale)} />
                 <Row label={t.timeline} value={timelineLabel(detail.lead.timeline, locale)} />
-                <Row label={t.score} value={detail.lead.score?.toString() ?? null} />
+                <Row label={t.score} value={detail.lead.score == null ? null : `${detail.lead.score} ${t.points}`} />
                 <Row label={t.stage} value={stageLabel(detail.lead.stage, locale)} />
-                <Row label={t.source} value={detail.lead.qualificationSource} />
+                <Row label={t.source} value={sourceLabel(detail.lead.qualificationSource, locale)} />
                 <div>
                   <dt className="text-ink-soft">{t.summary}</dt>
                   <dd className="mt-1 leading-6">{detail.lead.summary ?? "—"}</dd>

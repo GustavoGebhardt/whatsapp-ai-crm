@@ -46,7 +46,7 @@ management:
 
 atende:
   jwt:
-    secret: ${ATENDE_JWT_SECRET:dev-only-change-me-please-use-32chars-min}
+    secret: ${ATENDE_JWT_SECRET:demo-only-jwt-secret-change-me-32}
     ttl-hours: 12
   cors:
     origins: ${ATENDE_CORS_ORIGINS:http://localhost:3000}

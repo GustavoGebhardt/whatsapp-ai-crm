@@ -2,6 +2,7 @@ package com.gustavogebhardt.atende.conversation.internal;
 
 import com.gustavogebhardt.atende.conversation.ConversationQueryService;
 import com.gustavogebhardt.atende.conversation.ConversationStatus;
+import com.gustavogebhardt.atende.crm.LeadService;
 import com.gustavogebhardt.atende.identity.UserDirectory;
 import com.gustavogebhardt.atende.shared.ApiException;
 import org.springframework.stereotype.Service;
@@ -16,15 +17,18 @@ public class JpaConversationQueryService implements ConversationQueryService {
     private final ConversationRepository conversations;
     private final MessageRepository messages;
     private final UserDirectory users;
+    private final LeadService leads;
 
     public JpaConversationQueryService(
             ConversationRepository conversations,
             MessageRepository messages,
-            UserDirectory users
+            UserDirectory users,
+            LeadService leads
     ) {
         this.conversations = conversations;
         this.messages = messages;
         this.users = users;
+        this.leads = leads;
     }
 
     @Override
@@ -47,7 +51,11 @@ public class JpaConversationQueryService implements ConversationQueryService {
         List<MessageView> messageViews = messages.findByConversationIdOrderByCreatedAtAsc(id).stream()
                 .map(this::toMessage)
                 .toList();
-        return new ConversationDetail(toSummary(conversation), messageViews);
+        return new ConversationDetail(
+                toSummary(conversation),
+                messageViews,
+                leads.findByConversation(id).orElse(null)
+        );
     }
 
     @Override

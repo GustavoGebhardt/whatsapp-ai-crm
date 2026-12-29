@@ -66,6 +66,7 @@ export type Kpis = {
   averageResponseMs: number;
   qualifiedLeads: number;
   pipeline: Record<string, number>;
+  volumeByDay: Array<{ day: string; conversations: number }>;
 };
 
 export type AgentSettings = {
