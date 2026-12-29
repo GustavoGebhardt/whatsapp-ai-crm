@@ -1,0 +1,59 @@
+package com.gustavogebhardt.atende.channel.internal;
+
+import com.gustavogebhardt.atende.conversation.ConversationQueryService;
+import com.gustavogebhardt.atende.conversation.InboundMessage;
+import com.gustavogebhardt.atende.conversation.InboxResult;
+import com.gustavogebhardt.atende.conversation.InboxService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/simulator")
+public class SimulatorController {
+
+    private final InboxService inboxService;
+    private final ConversationQueryService conversationQueryService;
+
+    public SimulatorController(InboxService inboxService, ConversationQueryService conversationQueryService) {
+        this.inboxService = inboxService;
+        this.conversationQueryService = conversationQueryService;
+    }
+
+    @PostMapping("/messages")
+    public SimulatorReply send(@Valid @RequestBody SimulatorMessageRequest request) {
+        InboxResult result = inboxService.receive(new InboundMessage(
+                "simulator",
+                request.phone(),
+                request.name(),
+                request.body(),
+                request.clientMessageId(),
+                Boolean.TRUE.equals(request.forceAiFailure())
+        ));
+        return new SimulatorReply(result.conversationId(), result.duplicate(), result.reply());
+    }
+
+    @GetMapping("/thread")
+    public ConversationQueryService.ConversationDetail thread(@RequestParam String phone) {
+        String normalized = phone.replaceAll("[^0-9+]", "");
+        return conversationQueryService.findOpenByPhone(normalized).orElse(null);
+    }
+
+    public record SimulatorMessageRequest(
+            @NotBlank @Size(max = 20) String phone,
+            @Size(max = 120) String name,
+            @NotBlank @Size(max = 4000) String body,
+            @Size(max = 80) String clientMessageId,
+            Boolean forceAiFailure
+    ) {
+    }
+
+    public record SimulatorReply(java.util.UUID conversationId, boolean duplicate, String reply) {
+    }
+}
