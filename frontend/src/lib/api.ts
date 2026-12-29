@@ -31,6 +31,13 @@ export class ApiRequestError extends Error {
   }
 }
 
+function requestFailedMessage() {
+  if (typeof window !== "undefined" && window.localStorage.getItem("atende.locale") === "en") {
+    return "Could not complete the request.";
+  }
+  return "Não foi possível concluir a solicitação.";
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (!headers.has("Content-Type") && init.body) {
@@ -51,7 +58,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new ApiRequestError(
       response.status,
       error?.code ?? "ERROR",
-      error?.message ?? "Não foi possível concluir a solicitação.",
+      error?.message ?? requestFailedMessage(),
     );
   }
   return data as T;

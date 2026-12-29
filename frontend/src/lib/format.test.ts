@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetLabel, formatTime, sourceLabel, stageLabel, statusLabel } from "./format";
+import { budgetLabel, formatTime, senderLabel, sourceLabel, stageLabel, statusLabel } from "./format";
 
 describe("labels", () => {
   it("renders conversation status in pt-BR by default vocabulary", () => {
@@ -24,5 +24,11 @@ describe("labels", () => {
   it("translates named budget ranges", () => {
     expect(budgetLabel("economico", "pt-BR")).toBe("Faixa econômica");
     expect(budgetLabel("R$ 9 mil", "en")).toBe("R$ 9 mil");
+  });
+
+  it("translates message sender labels", () => {
+    expect(senderLabel("CUSTOMER", "Cliente", "en")).toBe("Customer");
+    expect(senderLabel("AI", "Agente IA", "en")).toBe("AI agent");
+    expect(senderLabel("AGENT", "Marina Costa", "en")).toBe("Marina Costa");
   });
 });

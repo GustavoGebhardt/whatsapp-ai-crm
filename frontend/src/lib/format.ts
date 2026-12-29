@@ -70,6 +70,26 @@ export function initials(name: string | null, phone: string) {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+export function senderLabel(
+  senderType: "CUSTOMER" | "AI" | "AGENT" | "SYSTEM",
+  senderName: string,
+  locale: Locale,
+) {
+  if (senderType === "CUSTOMER") {
+    return locale === "pt-BR" ? "Cliente" : "Customer";
+  }
+  if (senderType === "AI") {
+    return locale === "pt-BR" ? "Agente IA" : "AI agent";
+  }
+  if (senderType === "SYSTEM") {
+    return locale === "pt-BR" ? "Sistema" : "System";
+  }
+  if (!senderName || senderName === "Atendente") {
+    return locale === "pt-BR" ? "Atendente" : "Agent";
+  }
+  return senderName;
+}
+
 export function statusLabel(status: ConversationStatus, locale: Locale) {
   const pt: Record<ConversationStatus, string> = {
     OPEN: "Aberta",

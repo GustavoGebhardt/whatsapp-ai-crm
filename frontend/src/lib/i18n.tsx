@@ -95,6 +95,8 @@ const dictionaries = {
     adminRole: "Admin",
     agentRole: "Agente",
     points: "pontos",
+    loginFiction: "Ateliê Lume · dados fictícios",
+    loginStory: "Uma mensagem chega, a IA qualifica intenção, orçamento e prazo, o lead entra no pipeline e um humano assume quando a conversa está pronta ou travada.",
   },
   en: {
     product: "Atende",
@@ -186,6 +188,8 @@ const dictionaries = {
     adminRole: "Admin",
     agentRole: "Agent",
     points: "points",
+    loginFiction: "Ateliê Lume · fictional data",
+    loginStory: "A message arrives, the AI qualifies intent, budget, and timeline, the lead enters the pipeline, and a person takes over when the conversation is ready or stuck.",
   },
 } as const;
 
@@ -204,6 +208,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     const stored = window.localStorage.getItem("atende.locale");
     if (stored === "en" || stored === "pt-BR") {
       setLocale(stored);
+      document.documentElement.lang = stored;
     }
   }, []);
 
@@ -214,6 +219,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       toggle: () => {
         const next = locale === "pt-BR" ? "en" : "pt-BR";
         window.localStorage.setItem("atende.locale", next);
+        document.documentElement.lang = next;
         setLocale(next);
       },
     }),

@@ -38,11 +38,8 @@ export default function LoginPage() {
           <p className="mt-6 max-w-sm text-lg text-cream/75">{t.tagline}</p>
         </div>
         <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
-          <p className="text-sm text-cream/70">Ateliê Lume · dados fictícios</p>
-          <p className="mt-3 text-sm leading-6 text-cream/80">
-            Uma mensagem chega, a IA qualifica intenção, orçamento e prazo, o lead entra no pipeline
-            e um humano assume quando a conversa está pronta ou travada.
-          </p>
+          <p className="text-sm text-cream/70">{t.loginFiction}</p>
+          <p className="mt-3 text-sm leading-6 text-cream/80">{t.loginStory}</p>
         </div>
       </section>
       <section className="flex items-center justify-center px-6 py-12">

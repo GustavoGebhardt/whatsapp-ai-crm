@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { ErrorState, LoadingState } from "@/components/States";
 import { api } from "@/lib/api";
-import { budgetLabel, formatTime, intentLabel, sourceLabel, stageLabel, timelineLabel } from "@/lib/format";
+import { budgetLabel, formatTime, intentLabel, senderLabel, sourceLabel, stageLabel, timelineLabel } from "@/lib/format";
 import { Avatar } from "@/components/Avatar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useI18n } from "@/lib/i18n";
@@ -125,7 +125,7 @@ export default function ConversationDetailPage() {
                   }`}
                 >
                   <p className={`text-xs ${message.direction === "IN" ? "text-ink-soft" : "text-white/70"}`}>
-                    {message.senderName} · {formatTime(message.createdAt, locale)}
+                    {senderLabel(message.senderType, message.senderName, locale)} · {formatTime(message.createdAt, locale)}
                   </p>
                   <p className="mt-1 leading-6">{message.body}</p>
                 </article>
