@@ -14,9 +14,11 @@ import com.gustavogebhardt.atende.handoff.HandoffService;
 import com.gustavogebhardt.atende.settings.AgentSettings;
 import com.gustavogebhardt.atende.settings.AgentSettingsService;
 import com.gustavogebhardt.atende.shared.ApiException;
+import com.gustavogebhardt.atende.shared.DemoLocale;
 import com.gustavogebhardt.atende.shared.Hashes;
 import com.gustavogebhardt.atende.shared.OutboundMessenger;
 import com.gustavogebhardt.atende.shared.Time;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +41,7 @@ public class JpaInboxService implements InboxService {
     private final HandoffService handoffService;
     private final AgentSettingsService settingsService;
     private final OutboundMessenger outboundMessenger;
+    private final String demoLocale;
 
     public JpaInboxService(
             ConversationRepository conversations,
@@ -50,7 +53,8 @@ public class JpaInboxService implements InboxService {
             LeadService leadService,
             HandoffService handoffService,
             AgentSettingsService settingsService,
-            OutboundMessenger outboundMessenger
+            OutboundMessenger outboundMessenger,
+            @Value("${atende.demo.locale:pt-BR}") String demoLocale
     ) {
         this.conversations = conversations;
         this.messages = messages;
@@ -62,6 +66,7 @@ public class JpaInboxService implements InboxService {
         this.handoffService = handoffService;
         this.settingsService = settingsService;
         this.outboundMessenger = outboundMessenger;
+        this.demoLocale = DemoLocale.normalize(demoLocale);
     }
 
     @Override
@@ -141,7 +146,8 @@ public class JpaInboxService implements InboxService {
                 conversation.getCustomerName(),
                 body,
                 history,
-                inbound.forceAiFailure()
+                inbound.forceAiFailure(),
+                DemoLocale.firstPresent(inbound.locale(), demoLocale)
         ));
         int latencyMs = (int) Duration.ofNanos(System.nanoTime() - started).toMillis();
         boolean aiFailed = "FALLBACK".equals(qualification.source());

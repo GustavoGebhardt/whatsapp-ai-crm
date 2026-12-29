@@ -47,6 +47,10 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
   }
+  if (typeof window !== "undefined" && !headers.has("Accept-Language")) {
+    const locale = window.localStorage.getItem("atende.locale");
+    headers.set("Accept-Language", locale === "en" ? "en" : "pt-BR");
+  }
   const response = await fetch(path, { ...init, headers });
   if (response.status === 204) {
     return undefined as T;

@@ -4,6 +4,7 @@ import com.gustavogebhardt.atende.agent.QualificationRequest;
 import com.gustavogebhardt.atende.agent.QualificationResult;
 import com.gustavogebhardt.atende.settings.AgentSettings;
 import com.gustavogebhardt.atende.settings.AgentSettingsService;
+import com.gustavogebhardt.atende.shared.DemoLocale;
 import org.springframework.stereotype.Component;
 
 import java.text.Normalizer;
@@ -14,8 +15,13 @@ import java.util.regex.Pattern;
 @Component
 public class DemoQualificationAgent {
 
+    static final String DEFAULT_GREETING_PT =
+            "Olá! Sou a assistente do Ateliê Lume. Posso ajudar com orçamento, visita ao showroom ou um projeto de iluminação. Como posso te chamar e o que você procura?";
+    static final String DEFAULT_GREETING_EN =
+            "Hello! I'm the Ateliê Lume assistant. I can help with a quote, a showroom visit, or a lighting project. What should I call you, and what are you looking for?";
+
     private static final Pattern MONEY = Pattern.compile(
-            "(?:ate\\s+)?(?:r\\$\\s*)?\\d+(?:[\\.,]\\d+)?(?:\\s*(?:mil|k))?",
+            "(?:ate\\s+|up to\\s+)?(?:r\\$\\s*)?\\d+(?:[\\.,]\\d+)?(?:\\s*(?:mil|k|thousand))?",
             Pattern.CASE_INSENSITIVE
     );
 
@@ -27,38 +33,39 @@ public class DemoQualificationAgent {
 
     public QualificationResult qualify(QualificationRequest request) {
         AgentSettings settings = settingsService.current();
+        boolean english = DemoLocale.english(request.locale());
         String corpus = customerCorpus(request);
 
         String intent = detectIntent(corpus);
-        String budget = detectBudget(corpus);
+        String budget = detectBudget(corpus, english);
         String timeline = detectTimeline(corpus);
         int score = score(intent, budget, timeline, corpus);
         boolean complete = intent != null && budget != null && timeline != null;
-        String summary = buildSummary(request.customerName(), intent, budget, timeline);
-        String reply = nextReply(settings, intent, budget, timeline, complete, score);
+        String summary = buildSummary(request.customerName(), intent, budget, timeline, english);
+        String reply = nextReply(settings, intent, budget, timeline, complete, score, english);
         return new QualificationResult(intent, budget, timeline, score, summary, reply, complete, "DEMO");
     }
 
     private String detectIntent(String corpus) {
-        if (containsAny(corpus, "orcamento", "preco", "valor", "quanto custa", "quote", "budget")) {
+        if (containsAny(corpus, "orcamento", "preco", "valor", "quanto custa", "quote", "budget", "how much", "price", "cost")) {
             return "ORCAMENTO";
         }
-        if (containsAny(corpus, "visita", "agendar", "conhecer o showroom", "horario", "visit")) {
+        if (containsAny(corpus, "visita", "agendar", "conhecer o showroom", "horario", "visit", "showroom", "appointment")) {
             return "VISITA";
         }
-        if (containsAny(corpus, "problema", "defeito", "garantia", "suporte", "quebr", "support")) {
+        if (containsAny(corpus, "problema", "defeito", "garantia", "suporte", "quebr", "support", "warranty", "broken", "stopped working")) {
             return "SUPORTE";
         }
-        if (containsAny(corpus, "comprar", "fechar", "pedido", "quero levar", "purchase")) {
+        if (containsAny(corpus, "comprar", "fechar", "pedido", "quero levar", "purchase", "buy", "order")) {
             return "COMPRA";
         }
-        if (containsAny(corpus, "catalogo", "colecao", "luminaria", "projeto", "iluminacao")) {
+        if (containsAny(corpus, "catalogo", "colecao", "luminaria", "projeto", "iluminacao", "catalog", "collection", "lamp", "project", "lighting")) {
             return "PROJETO";
         }
         return null;
     }
 
-    private String detectBudget(String corpus) {
+    private String detectBudget(String corpus, boolean english) {
         Matcher matcher = MONEY.matcher(corpus);
         String best = null;
         while (matcher.find()) {
@@ -68,28 +75,31 @@ public class DemoQualificationAgent {
             }
         }
         if (best != null && !best.matches("\\d{4}")) {
-            return formatBudget(best);
+            return formatBudget(best, english);
         }
-        if (containsAny(corpus, "sem limite", "investimento alto", "premium")) {
+        if (containsAny(corpus, "sem limite", "investimento alto", "premium", "no limit", "high investment")) {
             return "premium";
         }
-        if (containsAny(corpus, "barato", "economico", "em conta")) {
+        if (containsAny(corpus, "barato", "economico", "em conta", "cheap", "affordable", "budget range")) {
             return "economico";
         }
         return null;
     }
 
     private String detectTimeline(String corpus) {
-        if (containsAny(corpus, "urgente", "hoje", "amanha", "essa semana", "esta semana", "asap")) {
+        if (containsAny(corpus, "urgente", "hoje", "amanha", "essa semana", "esta semana", "asap",
+                "urgent", "today", "tomorrow", "this week")) {
             return "URGENTE";
         }
-        if (containsAny(corpus, "este mes", "esse mes", "30 dias", "proximas semanas")) {
+        if (containsAny(corpus, "este mes", "esse mes", "30 dias", "proximas semanas",
+                "this month", "30 days", "next few weeks", "coming weeks")) {
             return "ESTE_MES";
         }
-        if (containsAny(corpus, "semestre", "mais pra frente", "sem pressa", "ano que vem", "depois")) {
+        if (containsAny(corpus, "semestre", "mais pra frente", "sem pressa", "ano que vem", "depois",
+                "later", "no rush", "next year", "flexible", "whenever")) {
             return "FLEXIVEL";
         }
-        if (containsAny(corpus, "reforma", "obra", "inauguracao")) {
+        if (containsAny(corpus, "reforma", "obra", "inauguracao", "renovation", "construction", "the build", "remodel")) {
             return "COM_A_OBRA";
         }
         return null;
@@ -111,7 +121,8 @@ public class DemoQualificationAgent {
         if (corpus.length() > 110) {
             score += 3;
         }
-        if (containsAny(corpus, "sala", "quarto", "escritorio", "varanda", "cozinha", "apartamento")) {
+        if (containsAny(corpus, "sala", "quarto", "escritorio", "varanda", "cozinha", "apartamento",
+                "living room", "bedroom", "office", "balcony", "kitchen", "apartment", "dining room")) {
             score += 3;
         }
         if (intent != null && budget != null && timeline != null) {
@@ -135,7 +146,8 @@ public class DemoQualificationAgent {
             return 10;
         }
         double value = Double.parseDouble(amount.group(1).replace(',', '.'));
-        if (budget.toLowerCase(Locale.ROOT).contains("mil")) {
+        String lower = budget.toLowerCase(Locale.ROOT);
+        if (lower.contains("mil") || lower.contains("thousand") || lower.endsWith("k") || lower.contains(" k")) {
             value *= 1000;
         }
         if (value >= 15000) {
@@ -163,24 +175,60 @@ public class DemoQualificationAgent {
         };
     }
 
-    private String nextReply(AgentSettings settings, String intent, String budget, String timeline, boolean complete, int score) {
+    private String nextReply(
+            AgentSettings settings,
+            String intent,
+            String budget,
+            String timeline,
+            boolean complete,
+            int score,
+            boolean english
+    ) {
         if (complete && score >= settings.qualificationThreshold()) {
+            if (english) {
+                return "Thanks for the details. I'll pass your conversation to a specialist at "
+                        + settings.businessName() + " to continue.";
+            }
             return "Obrigado pelas informações. Vou encaminhar seu atendimento para um especialista do "
                     + settings.businessName() + " continuar a conversa.";
         }
         if (intent == null) {
-            return settings.greeting();
+            return greetingFor(settings, english);
         }
         if (budget == null) {
-            return "Perfeito. Para eu indicar as peças certas, qual faixa de investimento você imagina para este projeto?";
+            return english
+                    ? "Great. So I can suggest the right pieces, what investment range do you have in mind for this project?"
+                    : "Perfeito. Para eu indicar as peças certas, qual faixa de investimento você imagina para este projeto?";
         }
         if (timeline == null) {
-            return "Anotado. E qual o prazo ideal — algo urgente, ainda neste mês, ou com mais flexibilidade?";
+            return english
+                    ? "Noted. And what's the ideal timeline — something urgent, still this month, or more flexible?"
+                    : "Anotado. E qual o prazo ideal — algo urgente, ainda neste mês, ou com mais flexibilidade?";
         }
-        return "Consigo seguir com esses dados. Pode me contar um pouco mais sobre o ambiente ou o estilo que você procura?";
+        return english
+                ? "I can continue with those details. Could you tell me a bit more about the room or the style you're looking for?"
+                : "Consigo seguir com esses dados. Pode me contar um pouco mais sobre o ambiente ou o estilo que você procura?";
     }
 
-    private String buildSummary(String name, String intent, String budget, String timeline) {
+    static String greetingFor(AgentSettings settings, boolean english) {
+        String greeting = settings.greeting();
+        if (!english) {
+            return greeting;
+        }
+        if (greeting == null || greeting.isBlank() || isDefaultGreeting(greeting)) {
+            return DEFAULT_GREETING_EN;
+        }
+        return greeting;
+    }
+
+    static boolean isDefaultGreeting(String greeting) {
+        return DEFAULT_GREETING_PT.equals(greeting) || DEFAULT_GREETING_EN.equals(greeting);
+    }
+
+    private String buildSummary(String name, String intent, String budget, String timeline, boolean english) {
+        if (english) {
+            return buildEnglishSummary(name, intent, budget, timeline);
+        }
         String who = name == null || name.isBlank() ? "O cliente" : name;
         if (intent == null && budget == null && timeline == null) {
             return who + " ainda não disse o que procura, nem falou de orçamento ou prazo.";
@@ -192,7 +240,7 @@ public class DemoQualificationAgent {
             summary.append(" ainda não deixou claro o que procura");
         }
         if (budget != null) {
-            summary.append(". O orçamento informado é ").append(budgetPhrase(budget));
+            summary.append(". O orçamento informado é ").append(budgetPhrase(budget, false));
         } else {
             summary.append(". Ainda não falou de orçamento");
         }
@@ -200,6 +248,31 @@ public class DemoQualificationAgent {
             summary.append(". ").append(capitalize(timelinePhrase(timeline)));
         } else {
             summary.append(". Ainda não definiu o prazo");
+        }
+        summary.append(".");
+        return summary.toString();
+    }
+
+    private String buildEnglishSummary(String name, String intent, String budget, String timeline) {
+        String who = name == null || name.isBlank() ? "The customer" : name;
+        if (intent == null && budget == null && timeline == null) {
+            return who + " has not said what they are looking for, and has not mentioned a budget or timeline.";
+        }
+        StringBuilder summary = new StringBuilder(who);
+        if (intent != null) {
+            summary.append(" ").append(intentPhraseEn(intent));
+        } else {
+            summary.append(" has not made the request clear yet");
+        }
+        if (budget != null) {
+            summary.append(". The budget given is ").append(budgetPhrase(budget, true));
+        } else {
+            summary.append(". They have not mentioned a budget yet");
+        }
+        if (timeline != null) {
+            summary.append(". ").append(capitalize(timelinePhraseEn(timeline)));
+        } else {
+            summary.append(". They have not set a timeline yet");
         }
         summary.append(".");
         return summary.toString();
@@ -216,10 +289,21 @@ public class DemoQualificationAgent {
         };
     }
 
-    private static String budgetPhrase(String budget) {
+    private static String intentPhraseEn(String intent) {
+        return switch (intent) {
+            case "ORCAMENTO" -> "asked for a quote";
+            case "VISITA" -> "wants to visit the showroom";
+            case "SUPORTE" -> "asked for support";
+            case "COMPRA" -> "wants to complete a purchase";
+            case "PROJETO" -> "is putting together a lighting project";
+            default -> "talked about " + intent.toLowerCase(Locale.ROOT);
+        };
+    }
+
+    private static String budgetPhrase(String budget, boolean english) {
         return switch (budget) {
-            case "premium" -> "investimento alto";
-            case "economico" -> "uma faixa mais econômica";
+            case "premium" -> english ? "a high investment" : "investimento alto";
+            case "economico" -> english ? "a more affordable range" : "uma faixa mais econômica";
             default -> budget;
         };
     }
@@ -238,6 +322,16 @@ public class DemoQualificationAgent {
             case "FLEXIVEL" -> "tem um prazo mais flexível";
             case "COM_A_OBRA" -> "acompanha o andamento da obra";
             default -> "informou o prazo " + timeline.toLowerCase(Locale.ROOT);
+        };
+    }
+
+    private static String timelinePhraseEn(String timeline) {
+        return switch (timeline) {
+            case "URGENTE" -> "needs this resolved urgently";
+            case "ESTE_MES" -> "wants this resolved still this month";
+            case "FLEXIVEL" -> "has a more flexible timeline";
+            case "COM_A_OBRA" -> "is following the construction schedule";
+            default -> "gave the timeline " + timeline.toLowerCase(Locale.ROOT);
         };
     }
 
@@ -266,15 +360,20 @@ public class DemoQualificationAgent {
     }
 
     static String formatBudget(String raw) {
-        String value = raw.replaceFirst("(?i)^ate\\s+", "").trim();
-        Matcher amount = Pattern.compile("(\\d+(?:[\\.,]\\d+)?)(?:\\s*(mil|k))?", Pattern.CASE_INSENSITIVE).matcher(value);
+        return formatBudget(raw, false);
+    }
+
+    static String formatBudget(String raw, boolean english) {
+        String value = raw.replaceFirst("(?i)^(ate|up to)\\s+", "").trim();
+        Matcher amount = Pattern.compile("(\\d+(?:[\\.,]\\d+)?)(?:\\s*(mil|k|thousand))?", Pattern.CASE_INSENSITIVE)
+                .matcher(value);
         if (!amount.find()) {
             return raw;
         }
         String number = amount.group(1);
         String unit = amount.group(2);
         if (unit != null) {
-            return "R$ " + number + " mil";
+            return english ? "R$ " + number + " thousand" : "R$ " + number + " mil";
         }
         return "R$ " + number;
     }

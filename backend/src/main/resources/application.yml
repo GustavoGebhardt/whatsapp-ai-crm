@@ -52,6 +52,7 @@ atende:
     origins: ${ATENDE_CORS_ORIGINS:http://localhost:3000}
   demo:
     seed: ${ATENDE_DEMO_SEED:true}
+    locale: ${ATENDE_DEMO_LOCALE:pt-BR}
   ai:
     provider: ${ATENDE_AI_PROVIDER:demo}
   whatsapp:

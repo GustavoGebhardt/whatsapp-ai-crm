@@ -6,6 +6,17 @@ public record InboundMessage(
         String customerName,
         String body,
         String providerMessageId,
-        boolean forceAiFailure
+        boolean forceAiFailure,
+        String locale
 ) {
+    public InboundMessage(
+            String channel,
+            String customerPhone,
+            String customerName,
+            String body,
+            String providerMessageId,
+            boolean forceAiFailure
+    ) {
+        this(channel, customerPhone, customerName, body, providerMessageId, forceAiFailure, null);
+    }
 }

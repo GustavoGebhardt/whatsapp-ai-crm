@@ -50,6 +50,7 @@ export default function SimulatorPage() {
           body,
           clientMessageId: crypto.randomUUID(),
           forceAiFailure,
+          locale,
         }),
       });
       setBody("");

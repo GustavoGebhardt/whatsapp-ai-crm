@@ -5,6 +5,7 @@ import com.gustavogebhardt.atende.agent.QualificationRequest;
 import com.gustavogebhardt.atende.agent.QualificationResult;
 import com.gustavogebhardt.atende.settings.AgentSettings;
 import com.gustavogebhardt.atende.settings.AgentSettingsService;
+import com.gustavogebhardt.atende.shared.DemoLocale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -70,7 +71,9 @@ public class ResilientQualificationAgent implements QualificationAgent {
         QualificationResult fallback = demoAgent.qualify(request);
         String reply = fallback.reply();
         if (settings.handoffOnAiFailure()) {
-            reply = "Tive uma instabilidade agora. Vou pedir para um atendente humano continuar com você.";
+            reply = DemoLocale.english(request.locale())
+                    ? "I hit a temporary issue just now. I'll ask a human agent to continue with you."
+                    : "Tive uma instabilidade agora. Vou pedir para um atendente humano continuar com você.";
         }
         return new QualificationResult(
                 fallback.intent(),
@@ -103,7 +106,10 @@ public class ResilientQualificationAgent implements QualificationAgent {
             return false;
         }
         String normalized = message.toLowerCase();
-        return normalized.contains("/falha-ia") || normalized.contains("__falha_ia__");
+        return normalized.contains("/falha-ia")
+                || normalized.contains("__falha_ia__")
+                || normalized.contains("/ai-failure")
+                || normalized.contains("__ai_failure__");
     }
 
     public static class AiUnavailableException extends RuntimeException {

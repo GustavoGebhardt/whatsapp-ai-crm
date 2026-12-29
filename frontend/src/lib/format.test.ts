@@ -23,7 +23,8 @@ describe("labels", () => {
 
   it("translates named budget ranges", () => {
     expect(budgetLabel("economico", "pt-BR")).toBe("Faixa econômica");
-    expect(budgetLabel("R$ 9 mil", "en")).toBe("R$ 9 mil");
+    expect(budgetLabel("R$ 9 mil", "en")).toBe("R$ 9 thousand");
+    expect(budgetLabel("R$ 9 thousand", "en")).toBe("R$ 9 thousand");
   });
 
   it("translates message sender labels", () => {

@@ -36,7 +36,14 @@ export function budgetLabel(budget: string | null, locale: Locale) {
     premium: "High investment",
     economico: "Budget range",
   };
-  return (locale === "pt-BR" ? pt : en)[budget] ?? budget;
+  const named = (locale === "pt-BR" ? pt : en)[budget];
+  if (named) {
+    return named;
+  }
+  if (locale === "en") {
+    return budget.replace(/\bmil\b/gi, "thousand");
+  }
+  return budget;
 }
 
 export function sourceLabel(source: string | null, locale: Locale) {

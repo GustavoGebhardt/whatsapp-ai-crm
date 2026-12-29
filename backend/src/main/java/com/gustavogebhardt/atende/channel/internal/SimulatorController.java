@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,14 +28,18 @@ public class SimulatorController {
     }
 
     @PostMapping("/messages")
-    public SimulatorReply send(@Valid @RequestBody SimulatorMessageRequest request) {
+    public SimulatorReply send(
+            @Valid @RequestBody SimulatorMessageRequest request,
+            @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage
+    ) {
         InboxResult result = inboxService.receive(new InboundMessage(
                 "simulator",
                 request.phone(),
                 request.name(),
                 request.body(),
                 request.clientMessageId(),
-                Boolean.TRUE.equals(request.forceAiFailure())
+                Boolean.TRUE.equals(request.forceAiFailure()),
+                firstLocale(request.locale(), acceptLanguage)
         ));
         return new SimulatorReply(result.conversationId(), result.duplicate(), result.reply());
     }
@@ -50,8 +55,16 @@ public class SimulatorController {
             @Size(max = 120) String name,
             @NotBlank @Size(max = 4000) String body,
             @Size(max = 80) String clientMessageId,
-            Boolean forceAiFailure
+            Boolean forceAiFailure,
+            @Size(max = 16) String locale
     ) {
+    }
+
+    private static String firstLocale(String requestLocale, String acceptLanguage) {
+        if (requestLocale != null && !requestLocale.isBlank()) {
+            return requestLocale;
+        }
+        return acceptLanguage;
     }
 
     public record SimulatorReply(java.util.UUID conversationId, boolean duplicate, String reply) {

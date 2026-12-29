@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -54,13 +55,19 @@ public class ConversationController {
     }
 
     @PostMapping("/conversations/{id}/takeover")
-    public ConversationQueryService.ConversationDetail takeover(@PathVariable UUID id) {
-        return commandService.takeover(id);
+    public ConversationQueryService.ConversationDetail takeover(
+            @PathVariable UUID id,
+            @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage
+    ) {
+        return commandService.takeover(id, acceptLanguage);
     }
 
     @PostMapping("/conversations/{id}/release")
-    public ConversationQueryService.ConversationDetail release(@PathVariable UUID id) {
-        return commandService.release(id);
+    public ConversationQueryService.ConversationDetail release(
+            @PathVariable UUID id,
+            @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage
+    ) {
+        return commandService.release(id, acceptLanguage);
     }
 
     @PostMapping("/conversations/{id}/assign")

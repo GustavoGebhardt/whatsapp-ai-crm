@@ -130,7 +130,7 @@ Demo login:
 
 Compose starts Postgres, the API, and the UI on the internal Docker network. Postgres is not published to the host. The UI is on port 3000 and the API is on port 8080.
 
-The sample history covers the last seven days for Ateliê Lume.
+The sample history covers the last seven days for Ateliê Lume. The default dataset and demo agent replies are in Brazilian Portuguese. Set `ATENDE_DEMO_LOCALE=en` to load the English sample history. When the UI language is English, the demo agent understands the customer and replies with an English summary.
 
 A short path through the demo:
 
@@ -139,6 +139,8 @@ A short path through the demo:
 3. Continue with `até R$ 9 mil` and `ainda este mês`.
 4. Watch the qualification panel beside the phone, then open **Conversas** and **Pipeline**.
 5. Use **Simular falha da IA** to see the fallback and the handoff.
+
+For an English walkthrough, start the stack with `ATENDE_DEMO_LOCALE=en`, switch the UI to English, and send `I need a quote for the living room`, then `up to R$ 9 thousand` and `still this month`.
 
 ## Run without Docker
 
@@ -186,6 +188,9 @@ Backend integration tests use Testcontainers and PostgreSQL.
 ## Configuration
 
 Copy `.env.example` when you want to override the defaults. No secrets are committed.
+
+- `ATENDE_DEMO_SEED` keeps the fictional sample history on. The default is `true`.
+- `ATENDE_DEMO_LOCALE` selects the sample dataset. `pt-BR` is the default. `en` loads the English history, greeting, and summaries. Restart the API after changing it so the sample text is rewritten.
 
 ### Live WhatsApp Cloud API
 

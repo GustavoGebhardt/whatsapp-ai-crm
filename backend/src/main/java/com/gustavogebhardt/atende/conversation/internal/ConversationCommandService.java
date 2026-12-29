@@ -9,8 +9,10 @@ import com.gustavogebhardt.atende.identity.CurrentUser;
 import com.gustavogebhardt.atende.identity.UserAccount;
 import com.gustavogebhardt.atende.identity.UserDirectory;
 import com.gustavogebhardt.atende.shared.ApiException;
+import com.gustavogebhardt.atende.shared.DemoLocale;
 import com.gustavogebhardt.atende.shared.OutboundMessenger;
 import com.gustavogebhardt.atende.shared.Time;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +30,7 @@ public class ConversationCommandService {
     private final HandoffService handoffService;
     private final LeadService leadService;
     private final JpaConversationQueryService queryService;
+    private final String demoLocale;
 
     public ConversationCommandService(
             ConversationRepository conversations,
@@ -37,7 +40,8 @@ public class ConversationCommandService {
             OutboundMessenger outboundMessenger,
             HandoffService handoffService,
             LeadService leadService,
-            JpaConversationQueryService queryService
+            JpaConversationQueryService queryService,
+            @Value("${atende.demo.locale:pt-BR}") String demoLocale
     ) {
         this.conversations = conversations;
         this.messages = messages;
@@ -47,10 +51,16 @@ public class ConversationCommandService {
         this.handoffService = handoffService;
         this.leadService = leadService;
         this.queryService = queryService;
+        this.demoLocale = DemoLocale.normalize(demoLocale);
     }
 
     @Transactional
     public ConversationQueryService.ConversationDetail takeover(UUID id) {
+        return takeover(id, demoLocale);
+    }
+
+    @Transactional
+    public ConversationQueryService.ConversationDetail takeover(UUID id, String locale) {
         UserAccount agent = currentUser.require();
         ConversationEntity conversation = require(id);
         conversation.setAiPaused(true);
@@ -64,7 +74,9 @@ public class ConversationCommandService {
                     conversation.getCustomerName(),
                     conversation.getCustomerPhone(),
                     "MANUAL",
-                    "Assumido por " + agent.displayName()
+                    DemoLocale.english(DemoLocale.firstPresent(locale, demoLocale))
+                            ? "Taken over by " + agent.displayName()
+                            : "Assumido por " + agent.displayName()
             ));
             leadService.markHandoff(conversation.getId());
         }
@@ -74,7 +86,9 @@ public class ConversationCommandService {
                 "OUT",
                 "SYSTEM",
                 agent.id(),
-                agent.displayName() + " assumiu o atendimento. A IA foi pausada.",
+                DemoLocale.english(DemoLocale.firstPresent(locale, demoLocale))
+                        ? agent.displayName() + " took over the conversation. The AI was paused."
+                        : agent.displayName() + " assumiu o atendimento. A IA foi pausada.",
                 null,
                 Time.now()
         ));
@@ -83,6 +97,11 @@ public class ConversationCommandService {
 
     @Transactional
     public ConversationQueryService.ConversationDetail release(UUID id) {
+        return release(id, demoLocale);
+    }
+
+    @Transactional
+    public ConversationQueryService.ConversationDetail release(UUID id, String locale) {
         ConversationEntity conversation = require(id);
         conversation.setAiPaused(false);
         conversation.setAssignedAgentId(null);
@@ -94,7 +113,9 @@ public class ConversationCommandService {
                 "OUT",
                 "SYSTEM",
                 currentUser.require().id(),
-                "Atendimento devolvido para a IA.",
+                DemoLocale.english(DemoLocale.firstPresent(locale, demoLocale))
+                        ? "Conversation returned to the AI."
+                        : "Atendimento devolvido para a IA.",
                 null,
                 Time.now()
         ));

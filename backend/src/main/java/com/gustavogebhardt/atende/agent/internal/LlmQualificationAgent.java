@@ -3,6 +3,7 @@ package com.gustavogebhardt.atende.agent.internal;
 import com.gustavogebhardt.atende.agent.QualificationRequest;
 import com.gustavogebhardt.atende.agent.QualificationResult;
 import com.gustavogebhardt.atende.settings.AgentSettingsService;
+import com.gustavogebhardt.atende.shared.DemoLocale;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -21,8 +22,19 @@ public class LlmQualificationAgent {
 
     public QualificationResult qualify(QualificationRequest request) {
         var settings = settingsService.current();
+        boolean english = DemoLocale.english(request.locale());
         LlmPayload payload = chatClient.prompt()
-                .system("""
+                .system(english
+                        ? """
+                        You are the virtual assistant for %s, a lighting studio.
+                        Qualify the lead from the conversation. Reply in English and write the summary in English.
+                        Extract intent (ORCAMENTO, VISITA, SUPORTE, COMPRA, PROJETO or null),
+                        budget, timeline (URGENTE, ESTE_MES, FLEXIVEL, COM_A_OBRA or null),
+                        a score from 0 to 100, a short summary, a reply to the customer, and complete=true
+                        when intent, budget, and timeline are clear.
+                        Ask one question at a time. Do not invent prices.
+                        """.formatted(settings.businessName())
+                        : """
                         Você é o atendente virtual do %s, um ateliê de iluminação.
                         Qualifique o lead a partir da conversa. Responda em português do Brasil.
                         Extraia intent (ORCAMENTO, VISITA, SUPORTE, COMPRA, PROJETO ou null),
@@ -31,14 +43,24 @@ public class LlmQualificationAgent {
                         quando intenção, orçamento e prazo estiverem claros.
                         Faça uma pergunta por vez. Não invente preços.
                         """.formatted(settings.businessName()))
-                .user("""
+                .user((english
+                        ? """
+                        Customer: %s
+                        History:
+                        %s
+                        Latest message:
+                        %s
+                        """
+                        : """
                         Cliente: %s
                         Histórico:
                         %s
                         Última mensagem:
                         %s
-                        """.formatted(
-                        request.customerName() == null ? "não informado" : request.customerName(),
+                        """).formatted(
+                        request.customerName() == null
+                                ? (english ? "not provided" : "não informado")
+                                : request.customerName(),
                         String.join("\n", request.history()),
                         request.latestMessage()
                 ))
@@ -56,7 +78,7 @@ public class LlmQualificationAgent {
                 score,
                 payload.summary() == null ? "" : payload.summary(),
                 payload.reply() == null || payload.reply().isBlank()
-                        ? settings.greeting()
+                        ? DemoQualificationAgent.greetingFor(settings, english)
                         : payload.reply(),
                 payload.complete(),
                 "LLM"
