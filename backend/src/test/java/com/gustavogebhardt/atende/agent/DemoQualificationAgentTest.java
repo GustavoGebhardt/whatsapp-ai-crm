@@ -75,6 +75,45 @@ class DemoQualificationAgentTest {
     }
 
     @Test
+    void readsBrazilianThousandsAsThousands() {
+        QualificationResult dotted = qualifyBudget("Até R$ 10.000");
+        QualificationResult words = qualifyBudget("Até R$ 10 mil");
+
+        assertThat(dotted.budget()).isEqualTo("R$ 10.000");
+        assertThat(dotted.score()).isEqualTo(words.score());
+    }
+
+    @Test
+    void doesNotMistakeADeadlineForABudget() {
+        QualificationResult result = agent.qualify(new QualificationRequest(
+                "Ana", "Quero um orçamento, preciso em 30 dias", List.of(), false));
+
+        assertThat(result.timeline()).isEqualTo("ESTE_MES");
+        assertThat(result.budget()).isNull();
+        assertThat(result.complete()).isFalse();
+    }
+
+    private QualificationResult qualifyBudget(String budget) {
+        return agent.qualify(new QualificationRequest(
+                "Ana", "Preciso resolver ainda este mês", List.of("Quero um orçamento para a sala", budget), false));
+    }
+
+    @Test
+    void noticesWhenTheCustomerAsksForAPerson() {
+        for (String message : List.of("Quero falar com uma pessoa", "quero um atendente", "posso conversar com alguém?",
+                "I want to talk to a real person")) {
+            assertThat(ask(message).personRequested()).as(message).isTrue();
+        }
+        for (String message : List.of("Quero um orçamento para a sala", "É para uma pessoa idosa", "Sou especialista em iluminação")) {
+            assertThat(ask(message).personRequested()).as(message).isFalse();
+        }
+    }
+
+    private QualificationResult ask(String message) {
+        return agent.qualify(new QualificationRequest("Ana", message, List.of(), false));
+    }
+
+    @Test
     void ignoresAssistantQuestionsWhenReadingCustomerTimeline() {
         QualificationResult result = agent.qualify(new QualificationRequest(
                 "Ana",

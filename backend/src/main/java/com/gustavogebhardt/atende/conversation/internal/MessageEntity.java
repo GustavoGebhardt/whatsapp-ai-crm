@@ -83,10 +83,6 @@ public class MessageEntity {
         return body;
     }
 
-    public String getProviderMessageId() {
-        return providerMessageId;
-    }
-
     public Instant getCreatedAt() {
         return createdAt;
     }

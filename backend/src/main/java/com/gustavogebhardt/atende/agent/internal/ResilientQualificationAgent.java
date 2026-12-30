@@ -49,7 +49,8 @@ public class ResilientQualificationAgent implements QualificationAgent {
         LlmQualificationAgent llm = llmAgent.getIfAvailable();
         boolean useLlm = "openai".equalsIgnoreCase(provider) && llm != null;
 
-        if (!simulatedFailure && !useLlm) {
+        // Asking for a person needs no model: the answer is always the same.
+        if (!simulatedFailure && (!useLlm || DemoQualificationAgent.asksForPerson(request.latestMessage()))) {
             return demoAgent.qualify(request);
         }
 
@@ -83,12 +84,9 @@ public class ResilientQualificationAgent implements QualificationAgent {
                 fallback.summary(),
                 reply,
                 fallback.complete(),
+                fallback.personRequested(),
                 "FALLBACK"
         );
-    }
-
-    public boolean handoffOnFailure() {
-        return settingsService.current().handoffOnAiFailure();
     }
 
     private QualificationResult callWithTimeout(Callable<QualificationResult> task, int timeoutMs) throws Exception {

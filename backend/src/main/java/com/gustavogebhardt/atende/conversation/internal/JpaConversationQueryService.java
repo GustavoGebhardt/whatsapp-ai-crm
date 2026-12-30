@@ -9,7 +9,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class JpaConversationQueryService implements ConversationQueryService {
@@ -38,9 +42,12 @@ public class JpaConversationQueryService implements ConversationQueryService {
         if (status == null || status.isBlank() || "ALL".equalsIgnoreCase(status)) {
             entities = conversations.findAllByOrderByLastMessageAtDesc();
         } else {
-            entities = conversations.findByStatusOrderByLastMessageAtDesc(ConversationStatus.valueOf(status));
+            entities = conversations.findByStatusOrderByLastMessageAtDesc(parseStatus(status));
         }
-        return entities.stream().map(this::toSummary).toList();
+        Map<UUID, String> lastInbound = messages.findLastInbound(
+                        entities.stream().map(ConversationEntity::getId).toList()).stream()
+                .collect(Collectors.toMap(MessageRepository.LastInbound::getConversationId, MessageRepository.LastInbound::getBody));
+        return entities.stream().map(entity -> toSummary(entity, lastInbound.get(entity.getId()))).toList();
     }
 
     @Override
@@ -51,8 +58,13 @@ public class JpaConversationQueryService implements ConversationQueryService {
         List<MessageView> messageViews = messages.findByConversationIdOrderByCreatedAtAsc(id).stream()
                 .map(this::toMessage)
                 .toList();
+        String lastInbound = messageViews.stream()
+                .filter(message -> "IN".equals(message.direction()))
+                .reduce((earlier, later) -> later)
+                .map(MessageView::body)
+                .orElse(null);
         return new ConversationDetail(
-                toSummary(conversation),
+                toSummary(conversation, lastInbound),
                 messageViews,
                 leads.findByConversation(id).orElse(null)
         );
@@ -60,13 +72,21 @@ public class JpaConversationQueryService implements ConversationQueryService {
 
     @Override
     @Transactional(readOnly = true)
-    public java.util.Optional<ConversationDetail> findOpenByPhone(String phone) {
+    public Optional<ConversationDetail> findOpenByPhone(String phone) {
         return conversations
                 .findFirstByCustomerPhoneAndStatusNotOrderByCreatedAtDesc(phone, ConversationStatus.RESOLVED)
                 .map(conversation -> get(conversation.getId()));
     }
 
-    ConversationSummary toSummary(ConversationEntity entity) {
+    private static ConversationStatus parseStatus(String status) {
+        try {
+            return ConversationStatus.valueOf(status.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw ApiException.badRequest("Status de conversa inválido.");
+        }
+    }
+
+    private ConversationSummary toSummary(ConversationEntity entity, String lastInbound) {
         String agentName = entity.getAssignedAgentId() == null
                 ? null
                 : users.findById(entity.getAssignedAgentId()).map(u -> u.displayName()).orElse(null);
@@ -81,6 +101,8 @@ public class JpaConversationQueryService implements ConversationQueryService {
                 agentName,
                 entity.getLastMessagePreview(),
                 entity.getLastMessageAt(),
+                lastInbound,
+                entity.getWaitingSince(),
                 entity.getUnreadCount()
         );
     }

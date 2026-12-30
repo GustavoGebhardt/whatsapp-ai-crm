@@ -1,23 +1,19 @@
+import { readLocale } from "./i18n";
+import { messages } from "./messages";
 import type { ApiError } from "./types";
 
 const TOKEN_KEY = "atende.token";
 
+/** Fired when the API rejects a token that was in use, so the session can end in one place. */
+export const SESSION_EXPIRED = "atende:session-expired";
+
 export function getToken(): string | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-  return window.localStorage.getItem(TOKEN_KEY);
+  return typeof window === "undefined" ? null : window.localStorage.getItem(TOKEN_KEY);
 }
 
 export function setToken(token: string | null) {
-  if (typeof window === "undefined") {
-    return;
-  }
-  if (token) {
-    window.localStorage.setItem(TOKEN_KEY, token);
-  } else {
-    window.localStorage.removeItem(TOKEN_KEY);
-  }
+  if (token) window.localStorage.setItem(TOKEN_KEY, token);
+  else window.localStorage.removeItem(TOKEN_KEY);
 }
 
 export class ApiRequestError extends Error {
@@ -31,38 +27,39 @@ export class ApiRequestError extends Error {
   }
 }
 
-function requestFailedMessage() {
-  if (typeof window !== "undefined" && window.localStorage.getItem("atende.locale") === "en") {
-    return "Could not complete the request.";
+/** What to show for any failure. Network errors have a technical message that helps nobody. */
+export function errorText(error: unknown): string {
+  return error instanceof ApiRequestError ? error.message : messages[readLocale()].requestFailed;
+}
+
+/** A proxy in front of the API can answer with an HTML page, which is not worth a parsing error. */
+function parse(text: string): unknown {
+  try {
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return null;
   }
-  return "Não foi possível concluir a solicitação.";
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
-  if (!headers.has("Content-Type") && init.body) {
-    headers.set("Content-Type", "application/json");
-  }
+  if (init.body) headers.set("Content-Type", "application/json");
+  headers.set("Accept-Language", readLocale());
   const token = getToken();
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-  if (typeof window !== "undefined" && !headers.has("Accept-Language")) {
-    const locale = window.localStorage.getItem("atende.locale");
-    headers.set("Accept-Language", locale === "en" ? "en" : "pt-BR");
-  }
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
   const response = await fetch(path, { ...init, headers });
-  if (response.status === 204) {
-    return undefined as T;
-  }
-  const text = await response.text();
-  const data = text ? (JSON.parse(text) as unknown) : null;
+  const data = parse(await response.text());
   if (!response.ok) {
+    if (response.status === 401 && token) {
+      setToken(null);
+      window.dispatchEvent(new Event(SESSION_EXPIRED));
+    }
     const error = data as ApiError | null;
     throw new ApiRequestError(
       response.status,
       error?.code ?? "ERROR",
-      error?.message ?? requestFailedMessage(),
+      error?.message ?? messages[readLocale()].requestFailed,
     );
   }
   return data as T;

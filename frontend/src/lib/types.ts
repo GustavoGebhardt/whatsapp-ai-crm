@@ -20,6 +20,8 @@ export type ConversationSummary = {
   assignedAgentName: string | null;
   lastMessagePreview: string | null;
   lastMessageAt: string | null;
+  lastCustomerMessage: string | null;
+  waitingSince: string | null;
   unreadCount: number;
 };
 

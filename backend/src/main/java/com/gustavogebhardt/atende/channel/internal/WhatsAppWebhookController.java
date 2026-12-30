@@ -3,7 +3,11 @@ package com.gustavogebhardt.atende.channel.internal;
 import com.gustavogebhardt.atende.conversation.InboundMessage;
 import com.gustavogebhardt.atende.conversation.InboxService;
 import com.gustavogebhardt.atende.shared.ApiException;
+import com.gustavogebhardt.atende.shared.Hashes;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,6 +25,8 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/webhooks/whatsapp")
 public class WhatsAppWebhookController {
+
+    private static final Logger log = LoggerFactory.getLogger(WhatsAppWebhookController.class);
 
     private final boolean enabled;
     private final String verifyToken;
@@ -51,8 +57,10 @@ public class WhatsAppWebhookController {
         if (!enabled) {
             throw ApiException.badRequest("WhatsApp Cloud API não está ativada neste ambiente.");
         }
-        if ("subscribe".equals(mode) && verifyToken.equals(token) && challenge != null) {
-            return ResponseEntity.ok(challenge);
+        if ("subscribe".equals(mode) && !verifyToken.isBlank()
+                && Hashes.constantTimeEquals(verifyToken, token) && challenge != null) {
+            // Plain text, so a browser never renders the echoed value as HTML.
+            return ResponseEntity.ok().contentType(MediaType.TEXT_PLAIN).body(challenge);
         }
         throw ApiException.forbidden("Falha na verificação do webhook.");
     }
@@ -104,7 +112,12 @@ public class WhatsAppWebhookController {
             if (from == null || body.isBlank()) {
                 continue;
             }
-            inboxService.receive(new InboundMessage("whatsapp", from, profileName, body, id, false));
+            try {
+                inboxService.receive(new InboundMessage("whatsapp", from, profileName, body, id, false));
+            } catch (ApiException ex) {
+                // A message we will never accept must not make Meta redeliver the whole batch.
+                log.warn("Skipping WhatsApp message {}: {}", id, ex.getMessage());
+            }
         }
     }
 }

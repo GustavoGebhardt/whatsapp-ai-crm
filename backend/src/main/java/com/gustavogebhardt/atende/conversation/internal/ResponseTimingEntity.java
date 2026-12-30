@@ -48,8 +48,4 @@ public class ResponseTimingEntity {
         this.responseMs = responseMs;
         this.createdAt = createdAt;
     }
-
-    public int getResponseMs() {
-        return responseMs;
-    }
 }

@@ -4,9 +4,8 @@ import java.util.UUID;
 
 public interface HandoffService {
 
+    /** Calls the external CRM. Do not call it inside a transaction. */
     HandoffResult requestHandoff(HandoffCommand command);
-
-    long count();
 
     long countByConversation(UUID conversationId);
 }

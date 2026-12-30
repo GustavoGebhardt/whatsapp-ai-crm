@@ -1,8 +1,6 @@
 package com.gustavogebhardt.atende.conversation.internal;
 
 import com.gustavogebhardt.atende.conversation.ConversationQueryService;
-import com.gustavogebhardt.atende.crm.LeadService;
-import com.gustavogebhardt.atende.crm.LeadView;
 import com.gustavogebhardt.atende.identity.UserAccount;
 import com.gustavogebhardt.atende.identity.UserDirectory;
 import jakarta.validation.Valid;
@@ -27,18 +25,15 @@ public class ConversationController {
 
     private final ConversationQueryService queryService;
     private final ConversationCommandService commandService;
-    private final LeadService leadService;
     private final UserDirectory userDirectory;
 
     public ConversationController(
             ConversationQueryService queryService,
             ConversationCommandService commandService,
-            LeadService leadService,
             UserDirectory userDirectory
     ) {
         this.queryService = queryService;
         this.commandService = commandService;
-        this.leadService = leadService;
         this.userDirectory = userDirectory;
     }
 
@@ -48,10 +43,8 @@ public class ConversationController {
     }
 
     @GetMapping("/conversations/{id}")
-    public ConversationDetailResponse get(@PathVariable UUID id) {
-        commandService.markRead(id);
-        ConversationQueryService.ConversationDetail detail = queryService.get(id);
-        return new ConversationDetailResponse(detail.conversation(), detail.messages(), detail.lead());
+    public ConversationQueryService.ConversationDetail get(@PathVariable UUID id) {
+        return commandService.open(id);
     }
 
     @PostMapping("/conversations/{id}/takeover")
@@ -91,16 +84,14 @@ public class ConversationController {
         return commandService.resolve(id);
     }
 
+    @PostMapping("/conversations/{id}/reopen")
+    public ConversationQueryService.ConversationDetail reopen(@PathVariable UUID id) {
+        return commandService.reopen(id);
+    }
+
     @GetMapping("/agents")
     public List<UserAccount> agents() {
         return userDirectory.listActive();
-    }
-
-    public record ConversationDetailResponse(
-            ConversationQueryService.ConversationSummary conversation,
-            List<ConversationQueryService.MessageView> messages,
-            LeadView lead
-    ) {
     }
 
     public record ReplyRequest(@NotBlank @Size(max = 4000) String body) {

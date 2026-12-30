@@ -10,24 +10,32 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
-import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
+/**
+ * Sliding one-minute window per client address and endpoint group, kept in memory for a single
+ * instance. {@code server.forward-headers-strategy} resolves the address behind a proxy.
+ */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class RateLimitFilter extends OncePerRequestFilter {
+
+    private static final long WINDOW_MS = 60_000;
 
     private final int loginPerMinute;
     private final int webhookPerMinute;
     private final int simulatorPerMinute;
     private final JsonMapper jsonMapper;
     private final Map<String, Deque<Long>> windows = new ConcurrentHashMap<>();
+    private final AtomicLong nextCleanup = new AtomicLong();
 
     public RateLimitFilter(
             @Value("${atende.rate-limit.login-per-minute:20}") int loginPerMinute,
@@ -44,8 +52,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        Integer limit = limitFor(request);
-        if (limit != null && !allow(key(request), limit)) {
+        Rule rule = ruleFor(request);
+        if (rule != null && !allow(rule.name() + "|" + request.getRemoteAddr(), rule.perMinute())) {
             response.setStatus(429);
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             jsonMapper.writeValue(response.getOutputStream(),
@@ -55,39 +63,55 @@ public class RateLimitFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private Integer limitFor(HttpServletRequest request) {
-        String path = request.getRequestURI();
+    private Rule ruleFor(HttpServletRequest request) {
+        // The decoded path, as the controllers see it. The raw URI would let /api/auth/%6Cogin through.
+        String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
         if (path.equals("/api/auth/login") && "POST".equalsIgnoreCase(request.getMethod())) {
-            return loginPerMinute;
+            return new Rule("login", loginPerMinute);
         }
         if (path.startsWith("/api/webhooks/")) {
-            return webhookPerMinute;
+            return new Rule("webhook", webhookPerMinute);
         }
         if (path.startsWith("/api/simulator/")) {
-            return simulatorPerMinute;
+            return new Rule("simulator", simulatorPerMinute);
         }
         return null;
     }
 
-    private String key(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        String ip = forwarded == null || forwarded.isBlank() ? request.getRemoteAddr() : forwarded.split(",")[0].trim();
-        return ip + "|" + request.getRequestURI();
+    private boolean allow(String key, int limit) {
+        long now = Time.now().toEpochMilli();
+        forgetIdleClients(now);
+        boolean[] allowed = new boolean[1];
+        windows.compute(key, (ignored, existing) -> {
+            Deque<Long> hits = existing == null ? new ArrayDeque<>() : existing;
+            while (!hits.isEmpty() && hits.peekFirst() <= now - WINDOW_MS) {
+                hits.removeFirst();
+            }
+            allowed[0] = hits.size() < limit;
+            if (allowed[0]) {
+                hits.addLast(now);
+            }
+            return hits;
+        });
+        return allowed[0];
     }
 
-    private boolean allow(String key, int limit) {
-        long now = Instant.now().toEpochMilli();
-        long cutoff = now - 60_000;
-        Deque<Long> deque = windows.computeIfAbsent(key, ignored -> new ArrayDeque<>());
-        synchronized (deque) {
-            while (!deque.isEmpty() && deque.peekFirst() < cutoff) {
-                deque.removeFirst();
-            }
-            if (deque.size() >= limit) {
-                return false;
-            }
-            deque.addLast(now);
-            return true;
+    /** Once per window, drops clients with no recent request so the map cannot grow forever. */
+    private void forgetIdleClients(long now) {
+        long due = nextCleanup.get();
+        if (now < due || !nextCleanup.compareAndSet(due, now + WINDOW_MS)) {
+            return;
         }
+        for (String key : windows.keySet()) {
+            windows.computeIfPresent(key, (ignored, hits) ->
+                    hits.isEmpty() || hits.peekLast() <= now - WINDOW_MS ? null : hits);
+        }
+    }
+
+    int trackedClients() {
+        return windows.size();
+    }
+
+    private record Rule(String name, int perMinute) {
     }
 }
