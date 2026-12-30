@@ -24,6 +24,9 @@ public interface LeadService {
 
     LeadView markHandoff(UUID conversationId);
 
+    /** Moves the lead back out of the handoff stage when a person returns the conversation to the AI. */
+    void markReturnedToAi(UUID conversationId);
+
     Optional<LeadView> findByConversation(UUID conversationId);
 
     List<LeadView> listAll();

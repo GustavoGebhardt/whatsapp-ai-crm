@@ -12,6 +12,8 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "atende.ai.provider", havingValue = "openai")
 public class LlmQualificationAgent {
 
+    private static final int MAX_LABEL_LENGTH = 80;
+
     private final ChatClient chatClient;
     private final AgentSettingsService settingsService;
 
@@ -72,21 +74,27 @@ public class LlmQualificationAgent {
         }
         int score = Math.max(0, Math.min(100, payload.score()));
         return new QualificationResult(
-                blankToNull(payload.intent()),
-                blankToNull(payload.budget()),
-                blankToNull(payload.timeline()),
+                label(payload.intent()),
+                label(payload.budget()),
+                label(payload.timeline()),
                 score,
                 payload.summary() == null ? "" : payload.summary(),
                 payload.reply() == null || payload.reply().isBlank()
                         ? DemoQualificationAgent.greetingFor(settings, english)
                         : payload.reply(),
                 payload.complete(),
+                false,
                 "LLM"
         );
     }
 
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() || "null".equalsIgnoreCase(value) ? null : value;
+    /** The model writes free text; a long answer must still fit the lead columns. */
+    private static String label(String value) {
+        if (value == null || value.isBlank() || "null".equalsIgnoreCase(value.trim())) {
+            return null;
+        }
+        String label = value.trim();
+        return label.length() <= MAX_LABEL_LENGTH ? label : label.substring(0, MAX_LABEL_LENGTH);
     }
 
     public record LlmPayload(

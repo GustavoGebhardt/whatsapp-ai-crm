@@ -6,23 +6,25 @@ I built this as a personal project. Ateliê Lume, the customers, and the convers
 
 ## Screenshots
 
-| Dashboard | Simulator |
-| --- | --- |
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Simulator](docs/screenshots/simulator.png) |
+The longer a customer waits, the larger their words.
 
-| Conversation | Pipeline |
-| --- | --- |
-| ![Conversation detail](docs/screenshots/conversation.png) | ![Lead pipeline](docs/screenshots/pipeline.png) |
+![Queue](docs/screenshots/queue.png)
 
-| Settings | Mobile |
+| Conversation | Simulator |
 | --- | --- |
-| ![Settings](docs/screenshots/settings.png) | ![Mobile dashboard](docs/screenshots/mobile-dashboard.png) |
+| ![Conversation](docs/screenshots/conversation.png) | ![Simulator](docs/screenshots/simulator.png) |
+
+| Pipeline | Settings |
+| --- | --- |
+| ![Lead pipeline](docs/screenshots/pipeline.png) | ![Settings](docs/screenshots/settings.png) |
+
+<img src="docs/screenshots/queue-mobile.png" alt="Queue on a phone" width="320">
 
 ## What it does
 
 A message arrives from the simulator or from WhatsApp. Atende stores the conversation, qualifies the lead, and replies. When the lead is qualified, the thread stalls, or the model fails, the conversation moves to a human queue. An agent can take over, which pauses the assistant, and later return the thread to the AI.
 
-The dashboard shows volume, handoff rate, response time, a seven-day volume chart, and the lead pipeline. Those numbers come from the stored conversations.
+The first screen, **Fila**, lists who is waiting for a person. Each row is the customer's last message, and its size grows with the waiting time. The other screens are **Conversas**, **Funil** (lead pipeline), **Simulador**, and **Ajustes** (settings). The visual rules are in [frontend/DESIGN.md](frontend/DESIGN.md).
 
 The default setup needs no external account:
 
@@ -57,7 +59,7 @@ flowchart LR
     SIMCW[Simulated CRM]
     CW[Chatwoot adapter]
   end
-  UI[Next.js dashboard]
+  UI[Next.js UI]
   SIM --> INBOX
   WA --> INBOX
   INBOX --> DEMO
@@ -137,7 +139,7 @@ A short path through the demo:
 1. Sign in.
 2. Open **Simulador** and send `Quero um orçamento para a sala`.
 3. Continue with `até R$ 9 mil` and `ainda este mês`.
-4. Watch the qualification panel beside the phone, then open **Conversas** and **Pipeline**.
+4. Watch the lead being filled in beside the conversation, then find the customer in **Fila** and in **Funil**.
 5. Use **Simular falha da IA** to see the fallback and the handoff.
 
 For an English walkthrough, start the stack with `ATENDE_DEMO_LOCALE=en`, switch the UI to English, and send `I need a quote for the living room`, then `up to R$ 9 thousand` and `still this month`.
@@ -189,7 +191,6 @@ Backend integration tests use Testcontainers and PostgreSQL.
 
 Copy `.env.example` when you want to override the defaults. No secrets are committed.
 
-- `ATENDE_DEMO_SEED` keeps the fictional sample history on. The default is `true`.
 - `ATENDE_DEMO_LOCALE` selects the sample dataset. `pt-BR` is the default. `en` loads the English history, greeting, and summaries. Restart the API after changing it so the sample text is rewritten.
 
 ### Live WhatsApp Cloud API
@@ -207,7 +208,7 @@ Point the Meta webhook to `https://<your-host>/api/webhooks/whatsapp`. The adapt
 - `ATENDE_AI_PROVIDER=openai`
 - `SPRING_AI_MODEL_CHAT=openai`
 - `OPENAI_API_KEY`
-- optionally `OPENAI_BASE_URL` and `OPENAI_MODEL`
+- optionally `OPENAI_BASE_URL` (host only, without `/v1`) and `OPENAI_MODEL`
 
 If the model times out or fails after retries, Atende falls back to the deterministic rules and can hand the conversation to a person.
 
@@ -218,9 +219,9 @@ If the model times out or fails after retries, Atende falls back to the determin
 - `CHATWOOT_API_TOKEN`
 - `CHATWOOT_ACCOUNT_ID`
 - `CHATWOOT_INBOX_ID`
-- optionally `CHATWOOT_WEBHOOK_SECRET`
+- `CHATWOOT_WEBHOOK_SECRET`, required to receive events
 
-The inbound webhook is `POST /api/webhooks/chatwoot`.
+The inbound webhook is `POST /api/webhooks/chatwoot`. Without the secret it rejects every call.
 
 ## Deploy a demo
 

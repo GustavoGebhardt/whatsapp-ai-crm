@@ -44,7 +44,7 @@ public class JpaLeadService implements LeadService {
             boolean qualified,
             String source
     ) {
-        LeadEntity lead = leads.findByConversationId(conversationId)
+        LeadEntity lead = leads.findByConversationIdForUpdate(conversationId)
                 .orElseThrow(() -> ApiException.notFound("Lead não encontrado."));
         if (name != null && !name.isBlank()) {
             lead.setName(name);
@@ -72,11 +72,13 @@ public class JpaLeadService implements LeadService {
     @Override
     @Transactional
     public LeadView updateStage(UUID leadId, LeadStage stage) {
-        LeadEntity lead = leads.findById(leadId)
+        LeadEntity lead = leads.findByIdForUpdate(leadId)
                 .orElseThrow(() -> ApiException.notFound("Lead não encontrado."));
         lead.setStage(stage);
-        if (stage == LeadStage.QUALIFIED || stage == LeadStage.WON) {
-            lead.setQualified(true);
+        switch (stage) {
+            case QUALIFIED, WON -> lead.setQualified(true);
+            case NEW, QUALIFYING -> lead.setQualified(false);
+            case HANDOFF, LOST -> { /* says nothing about qualification */ }
         }
         lead.setUpdatedAt(Time.now());
         return toView(lead);
@@ -85,13 +87,24 @@ public class JpaLeadService implements LeadService {
     @Override
     @Transactional
     public LeadView markHandoff(UUID conversationId) {
-        LeadEntity lead = leads.findByConversationId(conversationId)
+        LeadEntity lead = leads.findByConversationIdForUpdate(conversationId)
                 .orElseThrow(() -> ApiException.notFound("Lead não encontrado."));
         if (lead.getStage() != LeadStage.WON && lead.getStage() != LeadStage.LOST) {
             lead.setStage(LeadStage.HANDOFF);
         }
         lead.setUpdatedAt(Time.now());
         return toView(lead);
+    }
+
+    @Override
+    @Transactional
+    public void markReturnedToAi(UUID conversationId) {
+        leads.findByConversationIdForUpdate(conversationId)
+                .filter(lead -> lead.getStage() == LeadStage.HANDOFF)
+                .ifPresent(lead -> {
+                    lead.setStage(lead.isQualified() ? LeadStage.QUALIFIED : LeadStage.QUALIFYING);
+                    lead.setUpdatedAt(Time.now());
+                });
     }
 
     @Override

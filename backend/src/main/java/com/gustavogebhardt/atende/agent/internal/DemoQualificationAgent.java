@@ -25,6 +25,18 @@ public class DemoQualificationAgent {
             Pattern.CASE_INSENSITIVE
     );
 
+    /** Numbers that are not money: "30 dias", "11h", "80 m2". */
+    private static final Pattern MEASURE = Pattern.compile(
+            "\\d+\\s*(?:dias?|days?|semanas?|weeks?|mes(?:es)?|months?|h|hs|horas?|hours?|m2|m²|metros?)\\b"
+    );
+
+    private static final Pattern PERSON = Pattern.compile(
+            "\\b(?:falar|conversar|fala|atendimento) com (?:(?:um|uma|algum|alguma|o|a) )?(?:pessoa|humano|atendente|alguem|vendedora?|especialista)\\b"
+                    + "|\\batendente human[oa]\\b"
+                    + "|\\b(?:quero|preciso de) (?:um|uma) (?:pessoa|humano|atendente)\\b"
+                    + "|\\b(?:talk|speak|chat) (?:to|with) (?:(?:a|an|the) )?(?:real )?(?:person|human|agent|someone|somebody|representative|specialist)\\b"
+    );
+
     private final AgentSettingsService settingsService;
 
     public DemoQualificationAgent(AgentSettingsService settingsService) {
@@ -42,8 +54,21 @@ public class DemoQualificationAgent {
         int score = score(intent, budget, timeline, corpus);
         boolean complete = intent != null && budget != null && timeline != null;
         String summary = buildSummary(request.customerName(), intent, budget, timeline, english);
-        String reply = nextReply(settings, intent, budget, timeline, complete, score, english);
-        return new QualificationResult(intent, budget, timeline, score, summary, reply, complete, "DEMO");
+        boolean personRequested = asksForPerson(request.latestMessage());
+        String reply = personRequested
+                ? personReply(settings, english)
+                : nextReply(settings, intent, budget, timeline, complete, score, english);
+        return new QualificationResult(intent, budget, timeline, score, summary, reply, complete, personRequested, "DEMO");
+    }
+
+    static boolean asksForPerson(String message) {
+        return PERSON.matcher(normalize(message)).find();
+    }
+
+    private static String personReply(AgentSettings settings, boolean english) {
+        return english
+                ? "Of course. Someone from " + settings.businessName() + " will continue with you here."
+                : "Claro. Uma pessoa do " + settings.businessName() + " vai continuar com você por aqui.";
     }
 
     private String detectIntent(String corpus) {
@@ -66,7 +91,7 @@ public class DemoQualificationAgent {
     }
 
     private String detectBudget(String corpus, boolean english) {
-        Matcher matcher = MONEY.matcher(corpus);
+        Matcher matcher = MONEY.matcher(MEASURE.matcher(corpus).replaceAll(" "));
         String best = null;
         while (matcher.find()) {
             String candidate = matcher.group().replaceAll("\\s+", " ").trim();
@@ -145,7 +170,7 @@ public class DemoQualificationAgent {
         if (!amount.find()) {
             return 10;
         }
-        double value = Double.parseDouble(amount.group(1).replace(',', '.'));
+        double value = parseAmount(amount.group(1));
         String lower = budget.toLowerCase(Locale.ROOT);
         if (lower.contains("mil") || lower.contains("thousand") || lower.endsWith("k") || lower.contains(" k")) {
             value *= 1000;
@@ -160,6 +185,13 @@ public class DemoQualificationAgent {
             return 12;
         }
         return 8;
+    }
+
+    /** "10.000" and "10,000" are ten thousand; "1.5" and "1,5" are one and a half. */
+    private static double parseAmount(String amount) {
+        return amount.matches("\\d+[.,]\\d{3}")
+                ? Double.parseDouble(amount.replaceAll("[.,]", ""))
+                : Double.parseDouble(amount.replace(',', '.'));
     }
 
     private int timelinePoints(String timeline) {

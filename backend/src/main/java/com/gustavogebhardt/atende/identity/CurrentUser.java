@@ -23,8 +23,4 @@ public class CurrentUser {
                 Role.valueOf(jwt.getClaimAsString("role"))
         );
     }
-
-    public boolean isAdmin() {
-        return require().role() == Role.ADMIN;
-    }
 }

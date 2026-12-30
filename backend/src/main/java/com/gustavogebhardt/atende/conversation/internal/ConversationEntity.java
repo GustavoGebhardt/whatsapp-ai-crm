@@ -15,6 +15,8 @@ import java.util.UUID;
 @Table(name = "conversations")
 public class ConversationEntity {
 
+    private static final int PREVIEW_LENGTH = 280;
+
     @Id
     private UUID id;
 
@@ -36,6 +38,9 @@ public class ConversationEntity {
 
     @Column(name = "assigned_agent_id")
     private UUID assignedAgentId;
+
+    @Column(name = "waiting_since")
+    private Instant waitingSince;
 
     @Column(name = "last_message_at")
     private Instant lastMessageAt;
@@ -95,8 +100,21 @@ public class ConversationEntity {
         return status;
     }
 
+    /** Leaves the queue. To enter it, see {@link #waitForPerson}. */
     public void setStatus(ConversationStatus status) {
         this.status = status;
+        this.waitingSince = null;
+    }
+
+    /** Puts the conversation in the queue for people and silences the AI. */
+    public void waitForPerson(Instant since) {
+        this.status = ConversationStatus.WAITING_HUMAN;
+        this.waitingSince = since;
+        this.aiPaused = true;
+    }
+
+    public Instant getWaitingSince() {
+        return waitingSince;
     }
 
     public boolean isAiPaused() {
@@ -119,16 +137,31 @@ public class ConversationEntity {
         return lastMessageAt;
     }
 
-    public void setLastMessageAt(Instant lastMessageAt) {
-        this.lastMessageAt = lastMessageAt;
-    }
-
     public String getLastMessagePreview() {
         return lastMessagePreview;
     }
 
-    public void setLastMessagePreview(String lastMessagePreview) {
-        this.lastMessagePreview = lastMessagePreview;
+    /** Updates the inbox preview, which is shorter than a message body can be. */
+    public void recordMessage(String body, Instant at) {
+        this.lastMessageAt = at;
+        this.lastMessagePreview = preview(body);
+        this.updatedAt = at;
+    }
+
+    private static String preview(String body) {
+        if (body.length() <= PREVIEW_LENGTH) {
+            return body;
+        }
+        int end = PREVIEW_LENGTH - 3;
+        if (Character.isHighSurrogate(body.charAt(end - 1))) {
+            end--;
+        }
+        return body.substring(0, end) + "...";
+    }
+
+    /** The AI may answer only while the conversation is open and nobody has paused it. */
+    public boolean isHandledByAi() {
+        return status == ConversationStatus.OPEN && !aiPaused;
     }
 
     public int getUnreadCount() {

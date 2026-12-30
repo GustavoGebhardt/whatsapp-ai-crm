@@ -3,7 +3,5 @@ spring:
     model:
       chat: none
 atende:
-  demo:
-    seed: false
   jwt:
     secret: test-secret-key-with-at-least-32-chars

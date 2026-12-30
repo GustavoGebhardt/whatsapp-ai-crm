@@ -22,7 +22,6 @@ public class DefaultHandoffService implements HandoffService {
     }
 
     @Override
-    @Transactional
     public HandoffResult requestHandoff(HandoffCommand command) {
         HandoffResult result = crmHandoffPort.handoff(command);
         records.save(new HandoffRecordEntity(
@@ -34,12 +33,6 @@ public class DefaultHandoffService implements HandoffService {
                 Time.now()
         ));
         return result;
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public long count() {
-        return records.count();
     }
 
     @Override

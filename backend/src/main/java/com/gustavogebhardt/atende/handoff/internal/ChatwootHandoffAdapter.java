@@ -41,24 +41,24 @@ public class ChatwootHandoffAdapter implements CrmHandoffPort {
     @Override
     public HandoffResult handoff(HandoffCommand command) {
         try {
-            Map<?, ?> contact = restClient.post()
+            Map<?, ?> created = restClient.post()
                     .uri("/api/v1/accounts/{accountId}/contacts", accountId)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of(
                             "inbox_id", inboxId,
                             "name", command.customerName() == null ? command.customerPhone() : command.customerName(),
-                            "phone_number", command.customerPhone()
+                            "phone_number", toE164(command.customerPhone())
                     ))
                     .retrieve()
                     .body(Map.class);
 
-            Object contactId = contact == null ? null : contact.get("id");
+            Object contactId = contactId(created);
             Map<?, ?> conversation = restClient.post()
                     .uri("/api/v1/accounts/{accountId}/conversations", accountId)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of(
                             "inbox_id", inboxId,
-                            "contact_id", contactId == null ? "" : contactId,
+                            "contact_id", contactId,
                             "status", "open",
                             "additional_attributes", Map.of(
                                     "atende_conversation_id", command.conversationId().toString(),
@@ -77,5 +77,21 @@ public class ChatwootHandoffAdapter implements CrmHandoffPort {
             log.warn("Chatwoot handoff failed, keeping local handoff: {}", ex.getMessage());
             return new HandoffResult("chatwoot-degraded", "local-" + command.conversationId());
         }
+    }
+
+    /** Chatwoot answers {"payload": {"contact": {"id": ...}}}. */
+    private static Object contactId(Map<?, ?> created) {
+        if (created != null
+                && created.get("payload") instanceof Map<?, ?> payload
+                && payload.get("contact") instanceof Map<?, ?> contact
+                && contact.get("id") != null) {
+            return contact.get("id");
+        }
+        throw new IllegalStateException("Chatwoot returned no contact id");
+    }
+
+    /** WhatsApp sends numbers without the plus sign that Chatwoot requires. */
+    private static String toE164(String phone) {
+        return phone.startsWith("+") ? phone : "+" + phone;
     }
 }

@@ -2,6 +2,7 @@ package com.gustavogebhardt.atende.conversation;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface ConversationQueryService {
@@ -10,7 +11,7 @@ public interface ConversationQueryService {
 
     ConversationDetail get(UUID id);
 
-    java.util.Optional<ConversationDetail> findOpenByPhone(String phone);
+    Optional<ConversationDetail> findOpenByPhone(String phone);
 
     record ConversationSummary(
             UUID id,
@@ -23,6 +24,8 @@ public interface ConversationQueryService {
             String assignedAgentName,
             String lastMessagePreview,
             Instant lastMessageAt,
+            String lastCustomerMessage,
+            Instant waitingSince,
             int unreadCount
     ) {
     }

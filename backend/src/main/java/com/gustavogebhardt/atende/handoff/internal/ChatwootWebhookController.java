@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
@@ -30,18 +31,28 @@ public class ChatwootWebhookController {
 
     @PostMapping
     public ResponseEntity<Map<String, String>> receive(
-            @RequestBody String rawBody,
+            @RequestBody byte[] rawBody,
+            @RequestHeader(value = "X-Chatwoot-Timestamp", required = false) String timestamp,
             @RequestHeader(value = "X-Chatwoot-Signature", required = false) String signature
     ) {
         if (!enabled) {
             return ResponseEntity.ok(Map.of("status", "ignored", "mode", "simulated"));
         }
-        if (webhookSecret != null && !webhookSecret.isBlank()) {
-            String expected = Hashes.hmacSha256Hex(webhookSecret, rawBody.getBytes(StandardCharsets.UTF_8));
-            if (signature == null || !Hashes.constantTimeEquals(expected, signature.replace("sha256=", ""))) {
-                throw ApiException.unauthorized("Assinatura do webhook Chatwoot inválida.");
-            }
+        if (!isSigned(rawBody, timestamp, signature)) {
+            throw ApiException.unauthorized("Assinatura do webhook Chatwoot inválida.");
         }
         return ResponseEntity.ok(Map.of("status", "accepted"));
+    }
+
+    /** Chatwoot signs "timestamp.body". Without a configured secret nothing can be trusted. */
+    private boolean isSigned(byte[] rawBody, String timestamp, String signature) {
+        if (webhookSecret.isBlank() || timestamp == null || signature == null) {
+            return false;
+        }
+        ByteArrayOutputStream signed = new ByteArrayOutputStream();
+        signed.writeBytes((timestamp + ".").getBytes(StandardCharsets.UTF_8));
+        signed.writeBytes(rawBody);
+        return Hashes.constantTimeEquals(
+                "sha256=" + Hashes.hmacSha256Hex(webhookSecret, signed.toByteArray()), signature);
     }
 }

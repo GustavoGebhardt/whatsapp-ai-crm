@@ -29,12 +29,4 @@ public class WebhookReceiptEntity {
 
     protected WebhookReceiptEntity() {
     }
-
-    public WebhookReceiptEntity(UUID id, String provider, String externalId, String payloadHash, Instant receivedAt) {
-        this.id = id;
-        this.provider = provider;
-        this.externalId = externalId;
-        this.payloadHash = payloadHash;
-        this.receivedAt = receivedAt;
-    }
 }

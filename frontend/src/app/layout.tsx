@@ -1,28 +1,22 @@
-import type { Metadata } from "next";
-import { Fraunces, Outfit } from "next/font/google";
-import { Providers } from "@/components/Providers";
+import type { Metadata, Viewport } from "next";
+import { Host_Grotesk } from "next/font/google";
+import { SessionProvider } from "@/lib/session";
 import "./globals.css";
 
-const outfit = Outfit({
-  variable: "--font-outfit",
-  subsets: ["latin"],
-});
-
-const fraunces = Fraunces({
-  variable: "--font-fraunces",
-  subsets: ["latin"],
-});
+const host = Host_Grotesk({ variable: "--font-host", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Atende · WhatsApp AI CRM",
+  title: { default: "Atende", template: "%s | Atende" },
   description: "Projeto pessoal de demonstração: atendimento no WhatsApp com qualificação por IA e CRM.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export const viewport: Viewport = { themeColor: "#ffffff" };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${outfit.variable} ${fraunces.variable} h-full antialiased`}>
-      <body className="min-h-full">
-        <Providers>{children}</Providers>
+    <html lang="pt-BR" className={host.variable}>
+      <body>
+        <SessionProvider>{children}</SessionProvider>
       </body>
     </html>
   );

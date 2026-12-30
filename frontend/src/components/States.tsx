@@ -2,37 +2,24 @@
 
 import { useI18n } from "@/lib/i18n";
 
-export function LoadingState() {
+/** What a screen shows while it has no data: waiting for the first answer, or why there is none. */
+export function NoData({ error, onRetry }: { error: string | null; onRetry: () => void }) {
   const { t } = useI18n();
+  if (!error) return <p className="py-10 text-soft" role="status">{t.loading}</p>;
   return (
-    <div className="rounded-2xl border border-line bg-paper p-8 text-ink-soft" role="status">
-      {t.loading}
+    <div className="py-10" role="alert">
+      <p className="heading">{error}</p>
+      <button type="button" className="btn btn-line mt-4" onClick={onRetry}>{t.retry}</button>
     </div>
   );
 }
 
-export function ErrorState({ onRetry }: { onRetry?: () => void }) {
+/** Data is on screen, but the last refresh failed. */
+export function StaleNotice({ error }: { error: string | null }) {
   const { t } = useI18n();
-  return (
-    <div className="rounded-2xl border border-line bg-paper p-8">
-      <p className="text-danger">{t.error}</p>
-      {onRetry ? (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-4 rounded-full bg-ink px-4 py-2 text-sm text-cream"
-        >
-          {t.retry}
-        </button>
-      ) : null}
-    </div>
-  );
+  return error ? <p className="py-2 text-danger" role="status">{t.staleData}</p> : null;
 }
 
-export function EmptyState({ message }: { message: string }) {
-  return (
-    <div className="rounded-2xl border border-dashed border-line bg-paper p-10 text-center text-ink-soft">
-      {message}
-    </div>
-  );
+export function ActionError({ error }: { error: string | null }) {
+  return error ? <p className="text-danger" role="alert">{error}</p> : null;
 }
